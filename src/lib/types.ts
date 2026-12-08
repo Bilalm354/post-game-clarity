@@ -1,0 +1,143 @@
+export type MatchFormat = '5-a-side' | '8-a-side' | '11-a-side';
+
+export type FormatFilter = 'all' | MatchFormat;
+
+export type MatchSource = 'fit' | 'csv' | 'sample';
+
+export interface GpsPoint {
+  lat: number;
+  lon: number;
+  speedKmh: number;
+}
+
+export interface HrZoneSeconds {
+  z1: number;
+  z2: number;
+  z3: number;
+  z4: number;
+  z5: number;
+}
+
+export interface HrZones {
+  z1: number;
+  z2: number;
+  z3: number;
+  z4: number;
+  z5: number;
+  seconds?: HrZoneSeconds;
+}
+
+export interface SpeedZoneDistances {
+  walk: number;
+  jog: number;
+  run: number;
+  highIntensity: number;
+  sprint: number;
+}
+
+export interface SpeedZones {
+  walk: number;
+  jog: number;
+  run: number;
+  highIntensity: number;
+  sprint: number;
+  distanceM?: SpeedZoneDistances;
+}
+
+export interface MatchCheckIn {
+  rpe: number | null; // 1-10
+  legFreshness: number | null; // 1-5
+  notes: string;
+  updatedAt?: string;
+}
+
+export interface MatchRecord {
+  id: string;
+  title: string;
+  startTime: string; // ISO 8601 UTC timestamp
+  durationSec: number;
+  format: MatchFormat;
+  source: MatchSource;
+  sourceFileName?: string;
+  hasGps: boolean;
+  distanceM: number;
+  steadyDistanceM: number;
+  highIntensityDistanceM: number;
+  sprintDistanceM: number;
+  sprintBursts: number;
+  gpsSpikesFiltered: number;
+  workRateMPerMin: number;
+  maxSpeedKmh: number;
+  avgSpeedKmh: number;
+  hasHr: boolean;
+  avgHr: number | null;
+  peakHr: number | null;
+  effectiveMaxHr: number;
+  trimp: number;
+  trimpEstimated: boolean;
+  hrZones: HrZones;
+  speedZones: SpeedZones;
+  gpsTrack: GpsPoint[];
+  checkIn: MatchCheckIn;
+  importedAt: string;
+}
+
+export interface TelemetrySample {
+  timestampSec: number;
+  speedKmh?: number | null;
+  hr?: number | null;
+  lat?: number | null;
+  lon?: number | null;
+  distanceM?: number | null;
+}
+
+export type AcwrStatus =
+  | 'low'
+  | 'sweet_spot'
+  | 'spike'
+  | 'high_risk'
+  | 'insufficient';
+
+export interface AcwrResult {
+  ratio: number | null;
+  status: AcwrStatus;
+  label: string;
+  acuteLoad: number;
+  chronicLoad: number;
+  total28dLoad: number;
+  acuteMatchCount: number;
+  chronicMatchCount: number;
+  anchoredToLatest: boolean;
+  windowEndIso: string;
+}
+
+export interface OverviewKpis {
+  distance7dKm: number;
+  distance28dKm: number;
+  highIntensityShare28dPct: number;
+  minutes7d: number;
+  minutes28d: number;
+  matchCount7d: number;
+  matchCount28d: number;
+  avgWorkRateMPerMin: number;
+  avgHr: number | null;
+  peakHr: number | null;
+  effectiveMaxHr: number;
+  acwr: AcwrResult;
+}
+
+export interface WeeklyVolumePoint {
+  weekKey: string;
+  weekLabel: string;
+  steadyKm: number;
+  highIntensityKm: number;
+  totalKm: number;
+  matchCount: number;
+}
+
+export interface BackupPayload {
+  app: 'PostGameClarity';
+  version: 1;
+  exportedAt: string;
+  matches: MatchRecord[];
+}
