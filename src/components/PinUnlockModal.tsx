@@ -61,14 +61,14 @@ export function PinUnlockModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
     >
       <div className="surface-card w-full max-w-md rounded-2xl overflow-hidden">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-400/10 px-5 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-300/20 px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/20 text-sky-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/25 text-sky-300">
               <KeyRound className="h-4 w-4" />
             </div>
             <h2
               id="garmin-modal-title"
-              className="text-base font-semibold text-slate-100"
+              className="text-base font-semibold text-white"
             >
               Connect Garmin Personal API
             </h2>
@@ -78,35 +78,35 @@ export function PinUnlockModal({
             type="button"
             onClick={onClose}
             aria-label="Close Garmin modal"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-slate-200 transition-colors hover:bg-slate-800 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          <div className="surface-well rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5">
-            <p className="text-slate-400">
+          <div className="surface-well rounded-xl p-3.5 text-xs text-slate-100 space-y-1.5">
+            <p className="text-slate-200">
               1. Generate a free read-only key (pick 1-year expiry) in Garmin Connect:
             </p>
             <a
               href="https://connect.garmin.com/app/settings/personalApiToken"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-sky-400 hover:text-sky-300"
+              className="inline-flex items-center gap-1 font-medium text-sky-300 hover:text-sky-200"
             >
               <span>Open Garmin Personal API Key page</span>
               <ExternalLink className="h-3 w-3" />
             </a>
-            <p className="pt-1 text-slate-400">
-              2. Paste it below. It is encrypted into an <span className="font-mono text-slate-200">HttpOnly</span> cookie on this device — zero Vercel env vars needed.
+            <p className="pt-1 text-slate-200">
+              2. Paste it below. It is encrypted into an <span className="font-mono text-white">HttpOnly</span> cookie on this device — zero Vercel env vars needed.
             </p>
           </div>
 
           <div>
             <label
               htmlFor="garmin-api-key-input"
-              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
+              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-200"
             >
               Garmin Personal API Key
             </label>
@@ -118,12 +118,12 @@ export function PinUnlockModal({
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="Paste your Garmin Personal API key"
-              className="w-full rounded-xl border border-slate-400/20 bg-[#0c121c] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-300/35 bg-[#0a101b] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none"
             />
           </div>
 
           {error && (
-            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+            <p className="rounded-lg border border-red-400/50 bg-red-500/20 px-3 py-2 text-xs text-red-100">
               {error}
             </p>
           )}
@@ -132,7 +132,7 @@ export function PinUnlockModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-400/20 px-4 py-2 text-xs sm:text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800"
+              className="rounded-lg border border-slate-300/30 px-4 py-2 text-xs sm:text-sm font-medium text-slate-100 transition-colors hover:bg-slate-800"
             >
               Cancel
             </button>

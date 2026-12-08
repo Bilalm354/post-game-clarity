@@ -34,36 +34,36 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
 
   return (
     <section aria-label="Match log" className="surface-card rounded-2xl overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400/10 px-4 py-4 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/20 px-4 py-4 sm:px-6">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">Match Log</h2>
-          <p className="text-xs text-slate-400">
-            Override match format inline or open a match for GPS pitch trace, splits &amp; check-in
+          <h2 className="text-base font-semibold text-white">Match Log</h2>
+          <p className="text-xs text-slate-200">
+            Format is auto-guessed from title, time &amp; distance — change via dropdown anytime · Tap a match for pitch map &amp; check-in
           </p>
         </div>
-        <span className="telemetry-num rounded-full border border-slate-400/15 bg-[#0c121c] px-3 py-1 font-mono text-xs text-slate-300">
+        <span className="telemetry-num rounded-full border border-slate-300/30 bg-[#0a101b] px-3 py-1 font-mono text-xs font-medium text-slate-100">
           {sorted.length} {sorted.length === 1 ? 'match' : 'matches'}
         </span>
       </div>
 
       {sorted.length === 0 ? (
-        <div className="px-6 py-12 text-center text-sm text-slate-400">
+        <div className="px-6 py-12 text-center text-sm text-slate-200">
           No matches match the current format filter.
         </div>
       ) : (
         <>
           {/* Mobile card list (< md) */}
-          <div className="divide-y divide-slate-400/10 md:hidden">
+          <div className="divide-y divide-slate-300/20 md:hidden">
             {sorted.map((m) => (
               <div key={m.id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-medium text-slate-400">
+                      <span className="text-xs font-medium text-slate-200">
                         {formatDateLabel(m.startTime)}
                       </span>
                       {!m.hasGps && (
-                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                        <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
                           <MapPinOff className="h-2.5 w-2.5" />
                           Indoor / No GPS
                         </span>
@@ -71,7 +71,7 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     </div>
                     <Link
                       href={`/matches/${encodeURIComponent(m.id)}`}
-                      className="mt-0.5 block truncate text-sm font-semibold text-slate-100 hover:text-sky-300"
+                      className="mt-0.5 block truncate text-sm font-semibold text-white hover:text-sky-300"
                     >
                       {m.title}
                     </Link>
@@ -84,7 +84,7 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     onChange={(e) =>
                       onFormatChange(m.id, e.target.value as MatchFormat)
                     }
-                    className="shrink-0 rounded-lg border border-slate-400/20 bg-[#0c121c] px-2.5 py-1 text-xs font-medium text-slate-200 focus:border-blue-500 focus:outline-none"
+                    className="shrink-0 rounded-lg border border-slate-300/35 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-white focus:border-blue-400 focus:outline-none"
                   >
                     {MATCH_FORMATS.map((fmt) => (
                       <option key={fmt} value={fmt}>
@@ -94,27 +94,27 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                   </select>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#0c121c] p-2.5 text-xs telemetry-num font-mono">
+                <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-300/20 bg-[#0a101b] p-2.5 text-xs telemetry-num font-mono">
                   <div>
-                    <span className="block font-sans text-[10px] text-slate-400">
+                    <span className="block font-sans text-[10px] text-slate-200">
                       Duration
                     </span>
-                    <span className="font-semibold text-slate-100">
+                    <span className="font-semibold text-white">
                       {formatDuration(m.durationSec)}
                     </span>
                   </div>
                   <div>
-                    <span className="block font-sans text-[10px] text-slate-400">
+                    <span className="block font-sans text-[10px] text-slate-200">
                       Distance
                     </span>
-                    <span className="font-semibold text-slate-100">
+                    <span className="font-semibold text-white">
                       {m.distanceM > 0
                         ? `${(m.distanceM / 1000).toFixed(2)} km`
                         : '—'}
                     </span>
                   </div>
                   <div>
-                    <span className="block font-sans text-[10px] text-slate-400">
+                    <span className="block font-sans text-[10px] text-slate-200">
                       TRIMP
                     </span>
                     <span className="font-semibold text-sky-300">
@@ -123,42 +123,42 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     </span>
                   </div>
                   <div>
-                    <span className="block font-sans text-[10px] text-slate-400">
+                    <span className="block font-sans text-[10px] text-slate-200">
                       Work Rate
                     </span>
-                    <span className="text-slate-200">
+                    <span className="text-slate-100">
                       {m.workRateMPerMin > 0
                         ? `${m.workRateMPerMin.toFixed(0)} m/m`
                         : '—'}
                     </span>
                   </div>
                   <div>
-                    <span className="block font-sans text-[10px] text-slate-400">
+                    <span className="block font-sans text-[10px] text-slate-200">
                       Avg / Peak HR
                     </span>
-                    <span className="text-slate-200">
+                    <span className="text-slate-100">
                       {m.avgHr ?? '—'} / {m.peakHr ?? '—'}
                     </span>
                   </div>
                   <div>
-                    <span className="block font-sans text-[10px] text-slate-400">
+                    <span className="block font-sans text-[10px] text-slate-200">
                       Sprints
                     </span>
-                    <span className="text-slate-200">
+                    <span className="text-slate-100">
                       {m.hasGps ? `${m.sprintBursts} bursts` : '—'}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-[11px] text-slate-400 telemetry-num">
+                  <div className="flex items-center gap-2 text-[11px] text-slate-200 telemetry-num">
                     {m.checkIn.rpe != null && (
-                      <span className="rounded-md bg-slate-800/80 px-2 py-0.5 text-slate-200">
+                      <span className="rounded-md border border-slate-300/25 bg-slate-800 px-2 py-0.5 text-white">
                         RPE {m.checkIn.rpe}/10
                       </span>
                     )}
                     {m.checkIn.legFreshness != null && (
-                      <span className="rounded-md bg-slate-800/80 px-2 py-0.5 text-slate-200">
+                      <span className="rounded-md border border-slate-300/25 bg-slate-800 px-2 py-0.5 text-white">
                         Legs {m.checkIn.legFreshness}/5
                       </span>
                     )}
@@ -166,7 +166,7 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
 
                   <Link
                     href={`/matches/${encodeURIComponent(m.id)}`}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-sky-400 hover:text-sky-300"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200"
                   >
                     <span>Inspect</span>
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -180,7 +180,7 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-400/10 bg-[#0c121c] text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                <tr className="border-b border-slate-300/25 bg-[#0a101b] text-[11px] font-semibold uppercase tracking-wider text-slate-200">
                   <th className="px-5 py-3">Match</th>
                   <th className="px-4 py-3">Format</th>
                   <th className="px-4 py-3 text-right">Duration</th>
@@ -193,24 +193,24 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                   <th className="px-4 py-3 text-right">Detail</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-400/10">
+              <tbody className="divide-y divide-slate-300/20">
                 {sorted.map((m) => (
                   <tr
                     key={m.id}
-                    className="transition-colors hover:bg-slate-800/35"
+                    className="transition-colors hover:bg-slate-800/50"
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex flex-col">
                         <Link
                           href={`/matches/${encodeURIComponent(m.id)}`}
-                          className="font-medium text-slate-100 hover:text-sky-300"
+                          className="font-semibold text-white hover:text-sky-300"
                         >
                           {m.title}
                         </Link>
-                        <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
+                        <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-200">
                           <span>{formatDateLabel(m.startTime)}</span>
                           {!m.hasGps && (
-                            <span className="inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                            <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
                               <MapPinOff className="h-2.5 w-2.5" />
                               Indoor
                             </span>
@@ -226,7 +226,7 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                         onChange={(e) =>
                           onFormatChange(m.id, e.target.value as MatchFormat)
                         }
-                        className="rounded-lg border border-slate-400/20 bg-[#0c121c] px-2.5 py-1 text-xs font-medium text-slate-200 transition-colors hover:border-slate-400/35 focus:border-blue-500 focus:outline-none"
+                        className="rounded-lg border border-slate-300/35 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-white transition-colors hover:border-slate-200/55 focus:border-blue-400 focus:outline-none"
                       >
                         {MATCH_FORMATS.map((fmt) => (
                           <option key={fmt} value={fmt}>
@@ -236,29 +236,29 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                       </select>
                     </td>
 
-                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-slate-200">
+                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-white">
                       {formatDuration(m.durationSec)}
                     </td>
 
-                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-slate-200">
+                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-white">
                       {m.distanceM > 0
                         ? `${(m.distanceM / 1000).toFixed(2)} km`
                         : '—'}
                     </td>
 
-                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-slate-300">
+                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-slate-100">
                       {m.distanceM > 0
                         ? `${(m.highIntensityDistanceM / 1000).toFixed(2)} km · ${m.sprintBursts}`
                         : '—'}
                     </td>
 
-                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-slate-200">
+                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-white">
                       {m.workRateMPerMin > 0
                         ? `${m.workRateMPerMin.toFixed(1)} m/min`
                         : '—'}
                     </td>
 
-                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-slate-200">
+                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-white">
                       {m.avgHr ?? '—'} / {m.peakHr ?? '—'}
                     </td>
 
@@ -267,7 +267,7 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                         {m.trimp}
                       </span>
                       {m.trimpEstimated && (
-                        <span className="ml-1 rounded bg-slate-800 px-1 py-0.5 text-[10px] text-slate-400">
+                        <span className="ml-1 rounded bg-slate-800 px-1 py-0.5 text-[10px] text-slate-200">
                           est
                         </span>
                       )}
@@ -276,14 +276,14 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     <td className="px-4 py-3.5">
                       <div className="flex items-center gap-1.5 text-[11px] telemetry-num">
                         {m.checkIn.rpe != null ? (
-                          <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-slate-200">
+                          <span className="rounded border border-slate-300/25 bg-slate-800 px-1.5 py-0.5 text-white">
                             RPE {m.checkIn.rpe}
                           </span>
                         ) : (
-                          <span className="text-slate-500">—</span>
+                          <span className="text-slate-300">—</span>
                         )}
                         {m.checkIn.legFreshness != null && (
-                          <span className="rounded bg-slate-800/80 px-1.5 py-0.5 text-slate-300">
+                          <span className="rounded border border-slate-300/25 bg-slate-800 px-1.5 py-0.5 text-slate-100">
                             Legs {m.checkIn.legFreshness}/5
                           </span>
                         )}
@@ -293,7 +293,7 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     <td className="px-4 py-3.5 text-right">
                       <Link
                         href={`/matches/${encodeURIComponent(m.id)}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-400/15 bg-[#0c121c] px-2.5 py-1 text-xs font-medium text-sky-400 transition-colors hover:border-blue-500/40 hover:text-sky-300"
+                        className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-sky-300 transition-colors hover:border-sky-300 hover:text-sky-200"
                       >
                         <span>Open</span>
                         <ChevronRight className="h-3.5 w-3.5" />

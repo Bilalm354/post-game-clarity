@@ -11,6 +11,7 @@ import {
   updateMatchFormat,
   upsertMatchesDedup,
 } from '@/lib/db';
+import { buildPerformanceSummary } from '@/lib/insights';
 import { parseMatchFile } from '@/lib/parsers';
 import { generateSampleMatches } from '@/lib/sampleData';
 import type {
@@ -22,10 +23,12 @@ import type {
 } from '@/lib/types';
 import { AiCoachModal } from './AiCoachModal';
 import { ConfirmModal } from './ConfirmModal';
+import { DashboardGuide } from './DashboardGuide';
 import { FormatFilterPills } from './FormatFilterPills';
 import { Header } from './Header';
 import { KpiStrip } from './KpiStrip';
 import { MatchLog } from './MatchLog';
+import { PerformanceSummaryCard } from './PerformanceSummaryCard';
 import { PinUnlockModal } from './PinUnlockModal';
 import { UploadZone, type UploadNotice } from './UploadZone';
 import { HrZoneChart } from './charts/HrZoneChart';
@@ -33,6 +36,7 @@ import { WeeklyVolumeChart } from './charts/WeeklyVolumeChart';
 import { WorkRateScatterChart } from './charts/WorkRateScatterChart';
 
 const LAST_SYNC_STORAGE_KEY = 'pgc_last_garmin_sync';
+const GUIDE_DISMISSED_STORAGE_KEY = 'pgc_guide_dismissed';
 const AUTO_SYNC_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
@@ -62,6 +66,7 @@ export function DashboardClient() {
   const [garminSyncing, setGarminSyncing] = useState(false);
   const [lastGarminSyncMs, setLastGarminSyncMs] = useState<number | null>(null);
   const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const autoSyncTriggeredRef = useRef(false);
   const syncingRef = useRef(false);
@@ -102,6 +107,11 @@ export function DashboardClient() {
       };
     }
     return computeOverviewKpis(filteredMatches);
+  }, [filteredMatches]);
+
+  const performanceSummary = useMemo(() => {
+    if (filteredMatches.length === 0) return null;
+    return buildPerformanceSummary(filteredMatches);
   }, [filteredMatches]);
 
   const runGarminSync = useCallback(async (opts: { silent?: boolean } = {}) => {
@@ -221,7 +231,13 @@ export function DashboardClient() {
   useEffect(() => {
     let ignore = false;
 
-    async function initGarminSync() {
+    async function initDashboard() {
+      const dismissed =
+        window.localStorage.getItem(GUIDE_DISMISSED_STORAGE_KEY) === '1';
+      if (!ignore && !dismissed) {
+        setGuideOpen(true);
+      }
+
       const savedSyncRaw = window.localStorage.getItem(LAST_SYNC_STORAGE_KEY);
       const savedSyncMs = savedSyncRaw ? Number(savedSyncRaw) : null;
       if (!ignore && savedSyncMs && Number.isFinite(savedSyncMs)) {
@@ -250,11 +266,27 @@ export function DashboardClient() {
       }
     }
 
-    void initGarminSync();
+    void initDashboard();
     return () => {
       ignore = true;
     };
   }, [runGarminSync]);
+
+  const handleToggleGuide = () => {
+    setGuideOpen((prev) => {
+      const next = !prev;
+      window.localStorage.setItem(
+        GUIDE_DISMISSED_STORAGE_KEY,
+        next ? '0' : '1'
+      );
+      return next;
+    });
+  };
+
+  const handleDismissGuide = () => {
+    setGuideOpen(false);
+    window.localStorage.setItem(GUIDE_DISMISSED_STORAGE_KEY, '1');
+  };
 
   const handleGarminAction = () => {
     if (!garminStatus) return;
@@ -268,7 +300,9 @@ export function DashboardClient() {
   const handleGarminConnected = async () => {
     setPinModalOpen(false);
     setGarminStatus((prev) =>
-      prev ? { ...prev, connected: true } : { connected: true, hasEnvKey: false }
+      prev
+        ? { ...prev, connected: true }
+        : { connected: true, hasEnvKey: false }
     );
     await runGarminSync({ silent: false });
   };
@@ -440,6 +474,8 @@ export function DashboardClient() {
         garminStatus={garminStatus}
         garminSyncing={garminSyncing}
         garminSyncLabel={lastSyncLabel}
+        guideOpen={guideOpen}
+        onToggleGuide={handleToggleGuide}
         onGarminAction={handleGarminAction}
         onGarminLock={handleGarminLock}
         onOpenAiCoach={() => setAiModalOpen(true)}
@@ -451,12 +487,12 @@ export function DashboardClient() {
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         {isLoading ? (
           <div className="space-y-4">
-            <div className="h-36 animate-pulse rounded-2xl bg-[#111824] border border-slate-400/10" />
+            <div className="h-36 animate-pulse rounded-2xl bg-[#131c2e] border border-slate-300/20" />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-28 animate-pulse rounded-2xl bg-[#111824] border border-slate-400/10"
+                  className="h-28 animate-pulse rounded-2xl bg-[#131c2e] border border-slate-300/20"
                 />
               ))}
             </div>
@@ -480,13 +516,23 @@ export function DashboardClient() {
                     matches={allMatches}
                     onChange={setActiveFormat}
                   />
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-200">
                     {lastSyncLabel && garminStatus?.connected
                       ? `Garmin synced ${lastSyncLabel} · `
                       : ''}
-                    HRmax 190 (auto-lifts) · RHR 55 · HI &gt;15 km/h
+                    Defaults: 190 HRmax · 55 RHR · Fast &gt;15 km/h
                   </p>
                 </div>
+
+                {performanceSummary && (
+                  <PerformanceSummaryCard
+                    summary={performanceSummary}
+                    guideOpen={guideOpen}
+                    onToggleGuide={handleToggleGuide}
+                  />
+                )}
+
+                <DashboardGuide open={guideOpen} onClose={handleDismissGuide} />
 
                 <KpiStrip kpis={kpis} />
 

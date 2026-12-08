@@ -89,15 +89,15 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">
+          <h2 className="text-base font-semibold text-white">
             Post-Match Check-In
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-200">
             Saved locally to IndexedDB and exported into your 4-week AI Coach brief
           </p>
         </div>
         {initialCheckIn.updatedAt && (
-          <span className="text-[11px] text-slate-400 telemetry-num">
+          <span className="text-[11px] text-slate-200 telemetry-num">
             Updated{' '}
             {new Date(initialCheckIn.updatedAt).toLocaleDateString('en-US', {
               month: 'short',
@@ -110,7 +110,7 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
       {/* RPE 1-10 */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <label className="text-xs font-medium uppercase tracking-wider text-slate-300">
+          <label className="text-xs font-medium uppercase tracking-wider text-slate-200">
             Session RPE (1–10)
           </label>
           <span className="text-xs font-medium text-sky-300 telemetry-num">
@@ -129,7 +129,7 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
                 className={`telemetry-num rounded-lg border py-2 font-mono text-sm font-semibold transition-colors ${
                   active
                     ? 'border-blue-400 bg-blue-600 text-white'
-                    : 'border-slate-400/15 bg-[#0c121c] text-slate-300 hover:border-slate-400/35 hover:text-white'
+                    : 'border-slate-300/30 bg-[#0a101b] text-slate-100 hover:border-slate-200/50 hover:text-white'
                 }`}
               >
                 {val}
@@ -142,7 +142,7 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
       {/* Leg Freshness 1-5 */}
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <label className="text-xs font-medium uppercase tracking-wider text-slate-300">
+          <label className="text-xs font-medium uppercase tracking-wider text-slate-200">
             Leg Freshness (1–5)
           </label>
           <span className="text-xs font-medium text-emerald-300 telemetry-num">
@@ -162,14 +162,14 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
                 aria-pressed={active}
                 className={`rounded-lg border px-2 py-2 text-center transition-colors ${
                   active
-                    ? 'border-emerald-400/70 bg-emerald-600/25 text-emerald-200'
-                    : 'border-slate-400/15 bg-[#0c121c] text-slate-300 hover:border-slate-400/35 hover:text-white'
+                    ? 'border-emerald-400/80 bg-emerald-600/30 text-emerald-100'
+                    : 'border-slate-300/30 bg-[#0a101b] text-slate-100 hover:border-slate-200/50 hover:text-white'
                 }`}
               >
                 <span className="block font-mono text-sm font-semibold telemetry-num">
                   {val}
                 </span>
-                <span className="hidden sm:block text-[10px] text-slate-400 truncate">
+                <span className="hidden sm:block text-[10px] text-slate-200 truncate">
                   {FRESHNESS_LABELS[val]}
                 </span>
               </button>
@@ -182,7 +182,7 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
       <div>
         <label
           htmlFor="match-notes"
-          className="mb-2 block text-xs font-medium uppercase tracking-wider text-slate-300"
+          className="mb-2 block text-xs font-medium uppercase tracking-wider text-slate-200"
         >
           Match Notes (tactics, soreness, surface, boots)
         </label>
@@ -192,7 +192,7 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="e.g., High pressing intensity in second half, calves tight on 3G turf..."
-          className="w-full rounded-xl border border-slate-400/15 bg-[#0c121c] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+          className="w-full rounded-xl border border-slate-300/30 bg-[#0a101b] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-400 focus:border-blue-400 focus:outline-none"
         />
       </div>
 
@@ -253,7 +253,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/15 bg-[#111824] px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-200 transition-colors hover:border-slate-400/35 hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/30 bg-[#131c2e] px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-100 transition-colors hover:border-slate-200/50 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back to Dashboard</span>
@@ -263,7 +263,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
             <button
               type="button"
               onClick={() => setDeleteModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 transition-colors hover:bg-red-500/20"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/20 px-3 py-1.5 text-xs font-medium text-red-200 transition-colors hover:bg-red-500/30"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Delete Match</span>
@@ -273,15 +273,15 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
 
         {isLoading ? (
           <div className="space-y-4">
-            <div className="h-28 animate-pulse rounded-2xl bg-[#111824] border border-slate-400/10" />
-            <div className="h-72 animate-pulse rounded-2xl bg-[#111824] border border-slate-400/10" />
+            <div className="h-28 animate-pulse rounded-2xl bg-[#131c2e] border border-slate-300/20" />
+            <div className="h-72 animate-pulse rounded-2xl bg-[#131c2e] border border-slate-300/20" />
           </div>
         ) : !match ? (
           <div className="surface-card rounded-2xl p-8 text-center">
-            <h1 className="text-xl font-semibold text-slate-100">
+            <h1 className="text-xl font-semibold text-white">
               Match not found
             </h1>
-            <p className="mt-2 text-sm text-slate-400">
+            <p className="mt-2 text-sm text-slate-200">
               This match is not in your local IndexedDB store (it may have been cleared or belongs to another browser).
             </p>
             <Link
@@ -298,7 +298,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
             <section className="surface-card rounded-2xl p-5 sm:p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200">
                     <span>
                       {new Date(match.startTime).toLocaleString('en-US', {
                         weekday: 'short',
@@ -312,17 +312,17 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                       UTC
                     </span>
                     <span>·</span>
-                    <span className="uppercase font-mono">
+                    <span className="uppercase font-mono text-sky-300">
                       {match.source === 'garmin' ? 'Garmin Sync' : match.source}
                     </span>
                     {!match.hasGps && (
-                      <span className="inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
+                      <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-200">
                         <MapPinOff className="h-3 w-3" />
                         Indoor / No GPS
                       </span>
                     )}
                   </div>
-                  <h1 className="mt-1 truncate text-xl sm:text-2xl font-semibold tracking-tight text-slate-100">
+                  <h1 className="mt-1 truncate text-xl sm:text-2xl font-semibold tracking-tight text-white">
                     {match.title}
                   </h1>
                 </div>
@@ -330,7 +330,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                 <div className="flex items-center gap-2.5">
                   <label
                     htmlFor="detail-format-select"
-                    className="text-xs font-medium text-slate-400"
+                    className="text-xs font-medium text-slate-200"
                   >
                     Format:
                   </label>
@@ -343,7 +343,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                         e.target.value as MatchFormat
                       )
                     }
-                    className="rounded-lg border border-slate-400/20 bg-[#0c121c] px-3 py-1.5 text-sm font-medium text-slate-100 focus:border-blue-500 focus:outline-none"
+                    className="rounded-lg border border-slate-300/35 bg-[#0a101b] px-3 py-1.5 text-sm font-medium text-white focus:border-blue-400 focus:outline-none"
                   >
                     {MATCH_FORMATS.map((fmt) => (
                       <option key={fmt} value={fmt}>
@@ -357,26 +357,26 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
               {/* Detail KPI Strip */}
               <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 <div className="surface-well rounded-xl p-3.5">
-                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-200">
                     <span>Duration</span>
-                    <Clock className="h-3.5 w-3.5 text-blue-400" />
+                    <Clock className="h-3.5 w-3.5 text-blue-300" />
                   </div>
-                  <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-slate-100">
+                  <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-white">
                     {Math.round(match.durationSec / 60)} min
                   </p>
                 </div>
 
                 <div className="surface-well rounded-xl p-3.5">
-                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-200">
                     <span>Distance</span>
-                    <Gauge className="h-3.5 w-3.5 text-sky-400" />
+                    <Gauge className="h-3.5 w-3.5 text-sky-300" />
                   </div>
-                  <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-slate-100">
+                  <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-white">
                     {match.distanceM > 0
                       ? `${(match.distanceM / 1000).toFixed(2)} km`
                       : '—'}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400 telemetry-num">
+                  <p className="mt-0.5 text-[11px] text-slate-200 telemetry-num">
                     {match.workRateMPerMin > 0
                       ? `${match.workRateMPerMin.toFixed(1)} m/min`
                       : 'No GPS speed'}
@@ -384,14 +384,14 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                 </div>
 
                 <div className="surface-well rounded-xl p-3.5">
-                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-200">
                     <span>Sprints &amp; HI</span>
-                    <Zap className="h-3.5 w-3.5 text-amber-400" />
+                    <Zap className="h-3.5 w-3.5 text-amber-300" />
                   </div>
-                  <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-slate-100">
+                  <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-white">
                     {match.hasGps ? `${match.sprintBursts} bursts` : '—'}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400 telemetry-num">
+                  <p className="mt-0.5 text-[11px] text-slate-200 telemetry-num">
                     {match.distanceM > 0
                       ? `${(match.highIntensityDistanceM / 1000).toFixed(2)} km >15 · Max ${match.maxSpeedKmh} km/h`
                       : 'No speed data'}
@@ -399,32 +399,32 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                 </div>
 
                 <div className="surface-well rounded-xl p-3.5">
-                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-200">
                     <span>Heart Rate</span>
-                    <HeartPulse className="h-3.5 w-3.5 text-rose-400" />
+                    <HeartPulse className="h-3.5 w-3.5 text-rose-300" />
                   </div>
-                  <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-slate-100">
+                  <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-white">
                     {match.avgHr ?? '—'}
                     {match.avgHr != null ? ' bpm' : ''}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400 telemetry-num">
+                  <p className="mt-0.5 text-[11px] text-slate-200 telemetry-num">
                     Peak {match.peakHr ?? '—'} · Max {match.effectiveMaxHr}
                   </p>
                 </div>
 
                 <div className="surface-well rounded-xl p-3.5 col-span-2 sm:col-span-1">
-                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
+                  <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-200">
                     <span>Banister TRIMP</span>
                   </div>
                   <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-sky-300">
                     {match.trimp}
                     {match.trimpEstimated && (
-                      <span className="ml-1.5 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-normal text-slate-400">
+                      <span className="ml-1.5 rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-normal text-slate-200">
                         est.
                       </span>
                     )}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
+                  <p className="mt-0.5 text-[11px] text-slate-200">
                     {match.trimpEstimated
                       ? 'Estimated without HR'
                       : 'HR × Duration load'}
@@ -445,16 +445,16 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
               {/* HR Zone Split Bars */}
               <section className="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-100">
+                  <h2 className="text-base font-semibold text-white">
                     Heart Rate Zone Splits
                   </h2>
-                  <p className="text-xs text-slate-400 telemetry-num">
+                  <p className="text-xs text-slate-200 telemetry-num">
                     Based on {match.effectiveMaxHr} bpm Max HR ceiling
                   </p>
                 </div>
 
                 {!match.hasHr ? (
-                  <div className="surface-well rounded-xl p-5 text-center text-xs text-slate-400">
+                  <div className="surface-well rounded-xl p-5 text-center text-xs text-slate-200">
                     No heart rate sensor data recorded for this session.
                   </div>
                 ) : (
@@ -465,16 +465,16 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                       return (
                         <div key={zone.key} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-slate-200">
+                            <span className="font-medium text-white">
                               {zone.label}{' '}
-                              <span className="text-slate-500">{zone.range}</span>
+                              <span className="text-slate-300">{zone.range}</span>
                             </span>
-                            <span className="telemetry-num font-mono text-slate-200">
+                            <span className="telemetry-num font-mono text-white">
                               {pct}%
                               {sec != null ? ` · ${Math.round(sec / 60)}m` : ''}
                             </span>
                           </div>
-                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#0c121c]">
+                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#0a101b] border border-slate-300/15">
                             <div
                               className="h-full rounded-full transition-all"
                               style={{
@@ -493,16 +493,16 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
               {/* Speed Zone Split Bars */}
               <section className="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
                 <div>
-                  <h2 className="text-base font-semibold text-slate-100">
+                  <h2 className="text-base font-semibold text-white">
                     Speed Zone Splits
                   </h2>
-                  <p className="text-xs text-slate-400 telemetry-num">
+                  <p className="text-xs text-slate-200 telemetry-num">
                     Distance share across velocity thresholds (&gt;38 km/h spikes filtered)
                   </p>
                 </div>
 
                 {match.distanceM <= 0 ? (
-                  <div className="surface-well rounded-xl p-5 text-center text-xs text-slate-400">
+                  <div className="surface-well rounded-xl p-5 text-center text-xs text-slate-200">
                     No distance / velocity telemetry recorded for this session.
                   </div>
                 ) : (
@@ -513,18 +513,18 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                       return (
                         <div key={zone.key} className="space-y-1">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-slate-200">
+                            <span className="font-medium text-white">
                               {zone.label}{' '}
-                              <span className="text-slate-500">{zone.range}</span>
+                              <span className="text-slate-300">{zone.range}</span>
                             </span>
-                            <span className="telemetry-num font-mono text-slate-200">
+                            <span className="telemetry-num font-mono text-white">
                               {pct}%
                               {distM != null
                                 ? ` · ${(distM / 1000).toFixed(2)} km`
                                 : ''}
                             </span>
                           </div>
-                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#0c121c]">
+                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#0a101b] border border-slate-300/15">
                             <div
                               className="h-full rounded-full transition-all"
                               style={{

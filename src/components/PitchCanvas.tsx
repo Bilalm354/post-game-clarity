@@ -78,12 +78,12 @@ function drawPitchMarkings(
   const stripeW = width / stripeCount;
   for (let i = 0; i < stripeCount; i += 1) {
     ctx.fillStyle =
-      i % 2 === 0 ? 'rgba(16, 185, 129, 0.035)' : 'rgba(15, 23, 42, 0.25)';
+      i % 2 === 0 ? 'rgba(16, 185, 129, 0.055)' : 'rgba(15, 23, 42, 0.35)';
     ctx.fillRect(left + i * stripeW, top, stripeW, height);
   }
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
-  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+  ctx.lineWidth = 1.35;
 
   // Outer touchline & goal lines
   ctx.strokeRect(left, top, width, height);
@@ -102,7 +102,7 @@ function drawPitchMarkings(
   ctx.arc(midX, midY, circleR, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+  ctx.fillStyle = 'rgba(226, 232, 240, 0.65)';
   ctx.beginPath();
   ctx.arc(midX, midY, 2.5, 0, Math.PI * 2);
   ctx.fill();
@@ -301,13 +301,13 @@ export function PitchCanvas({
         const segSpeed = Math.max(a.speedKmh, b.speedKmh);
         if (segSpeed > SPRINT_SPEED_KMH) {
           ctx.strokeStyle = '#f59e0b';
-          ctx.lineWidth = 2.6;
+          ctx.lineWidth = 2.7;
         } else if (segSpeed > HIGH_INTENSITY_SPEED_KMH) {
-          ctx.strokeStyle = '#38bdf8';
-          ctx.lineWidth = 2.1;
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2.2;
         } else {
-          ctx.strokeStyle = 'rgba(59, 130, 246, 0.55)';
-          ctx.lineWidth = 1.45;
+          ctx.strokeStyle = 'rgba(96, 165, 250, 0.78)';
+          ctx.lineWidth = 1.55;
         }
 
         ctx.beginPath();
@@ -340,14 +340,14 @@ export function PitchCanvas({
         className="surface-card rounded-2xl p-5 sm:p-6"
       >
         <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-300">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-amber-500/20 text-amber-200">
             <MapPinOff className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-slate-100">
+            <h2 className="text-base font-semibold text-white">
               Indoor / No-GPS Match
             </h2>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-sm text-slate-200">
               No satellite track was recorded for this session, so the relative pitch canvas is hidden.
               Heart rate zones, Banister TRIMP workload, and post-match check-in remain fully tracked.
             </p>
@@ -364,10 +364,10 @@ export function PitchCanvas({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-slate-100">
+          <h2 className="text-base font-semibold text-white">
             Relative Pitch Canvas
           </h2>
-          <p className="text-xs text-slate-400 telemetry-num">
+          <p className="text-xs text-slate-200 telemetry-num">
             Percentile-normalized XY track ({normalizedPoints.length} points
             {spikesFiltered > 0
               ? ` · ${spikesFiltered} GPS spike${spikesFiltered === 1 ? '' : 's'} >38 km/h filtered`
@@ -379,7 +379,7 @@ export function PitchCanvas({
         <div
           role="group"
           aria-label="Pitch visualization mode"
-          className="inline-flex rounded-xl border border-slate-400/15 bg-[#0c121c] p-1"
+          className="inline-flex rounded-xl border border-slate-300/30 bg-[#0a101b] p-1"
         >
           <button
             type="button"
@@ -388,7 +388,7 @@ export function PitchCanvas({
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               mode === 'trace'
                 ? 'bg-blue-600 text-white'
-                : 'text-slate-300 hover:text-white'
+                : 'text-slate-200 hover:text-white'
             }`}
           >
             <Route className="h-3.5 w-3.5" />
@@ -401,7 +401,7 @@ export function PitchCanvas({
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
               mode === 'heat'
                 ? 'bg-blue-600 text-white'
-                : 'text-slate-300 hover:text-white'
+                : 'text-slate-200 hover:text-white'
             }`}
           >
             <Flame className="h-3.5 w-3.5" />
@@ -412,7 +412,7 @@ export function PitchCanvas({
 
       <div
         ref={containerRef}
-        className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-slate-400/15 bg-[#0a111b]"
+        className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-slate-300/30 bg-[#080d16]"
       >
         <canvas
           ref={canvasRef}
@@ -425,27 +425,27 @@ export function PitchCanvas({
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-200">
         {mode === 'trace' ? (
           <div className="flex flex-wrap items-center gap-4">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-4 rounded-full bg-blue-500/70" />
+              <span className="h-2 w-4 rounded-full bg-blue-400" />
               Steady (≤15 km/h)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-4 rounded-full bg-sky-400" />
+              <span className="h-2 w-4 rounded-full bg-cyan-400" />
               High-Intensity (&gt;15–18 km/h)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-4 rounded-full bg-amber-500" />
+              <span className="h-2 w-4 rounded-full bg-amber-400" />
               Sprint (&gt;18 km/h)
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
               Start
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-red-500" />
+              <span className="h-2 w-2 rounded-full bg-red-400" />
               Finish
             </span>
           </div>

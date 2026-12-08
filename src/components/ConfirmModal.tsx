@@ -36,11 +36,11 @@ export function ConfirmModal({
           <div>
             <h2
               id="confirm-modal-title"
-              className="text-base font-semibold text-slate-100"
+              className="text-base font-semibold text-white"
             >
               {title}
             </h2>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-200">
               {description}
             </p>
           </div>
@@ -50,7 +50,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-slate-400/20 px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800"
+            className="rounded-lg border border-slate-300/30 px-4 py-2 text-sm font-medium text-slate-100 transition-colors hover:bg-slate-800"
           >
             Cancel
           </button>

@@ -46,16 +46,16 @@ export function FormatFilterPills({
             aria-pressed={isActive}
             className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
               isActive
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'border border-slate-400/15 bg-[#111824] text-slate-300 hover:border-slate-400/30 hover:text-white'
+                ? 'bg-blue-600 text-white shadow-sm ring-1 ring-sky-300/40'
+                : 'border border-slate-300/30 bg-[#131c2e] text-slate-100 hover:border-slate-200/55 hover:text-white'
             }`}
           >
             <span>{opt.label}</span>
             <span
               className={`telemetry-num rounded-full px-1.5 py-0.5 text-[11px] font-mono ${
                 isActive
-                  ? 'bg-blue-500/40 text-white'
-                  : 'bg-[#0c121c] text-slate-400'
+                  ? 'bg-blue-500/50 text-white'
+                  : 'bg-[#0a101b] text-slate-200'
               }`}
             >
               {counts[opt.value]}

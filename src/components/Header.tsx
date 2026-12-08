@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import {
   Download,
+  HelpCircle,
   Lock,
   RefreshCw,
   Sparkles,
@@ -18,6 +19,8 @@ interface HeaderProps {
   garminStatus?: GarminSyncStatus | null;
   garminSyncing?: boolean;
   garminSyncLabel?: string | null;
+  guideOpen?: boolean;
+  onToggleGuide?: () => void;
   onGarminAction?: () => void;
   onGarminLock?: () => void;
   onOpenAiCoach?: () => void;
@@ -32,6 +35,8 @@ export function Header({
   garminStatus,
   garminSyncing = false,
   garminSyncLabel,
+  guideOpen = false,
+  onToggleGuide,
   onGarminAction,
   onGarminLock,
   onOpenAiCoach,
@@ -43,14 +48,14 @@ export function Header({
 
   const brandContent = (
     <div className="flex items-center gap-3 min-w-0">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600/15 border border-blue-500/25">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600/20 border border-blue-400/40">
         <svg
           width="20"
           height="20"
           viewBox="0 0 24 24"
           fill="none"
           aria-hidden="true"
-          className="text-sky-400"
+          className="text-sky-300"
         >
           <rect
             x="2.5"
@@ -60,7 +65,7 @@ export function Header({
             rx="2.5"
             stroke="currentColor"
             strokeWidth="1.6"
-            strokeOpacity="0.65"
+            strokeOpacity="0.8"
           />
           <line
             x1="12"
@@ -69,7 +74,7 @@ export function Header({
             y2="20"
             stroke="currentColor"
             strokeWidth="1.4"
-            strokeOpacity="0.4"
+            strokeOpacity="0.5"
           />
           <circle
             cx="12"
@@ -77,7 +82,7 @@ export function Header({
             r="2.75"
             stroke="currentColor"
             strokeWidth="1.4"
-            strokeOpacity="0.5"
+            strokeOpacity="0.6"
           />
           <path
             d="M5 15.5L9.2 10.5L13 13.5L18.5 7.5"
@@ -86,20 +91,20 @@ export function Header({
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <circle cx="18.5" cy="7.5" r="1.75" fill="#3b82f6" />
+          <circle cx="18.5" cy="7.5" r="1.75" fill="#60a5fa" />
         </svg>
       </div>
       <div className="min-w-0">
         {isDetailPage ? (
-          <span className="block truncate text-base font-semibold tracking-tight text-slate-100">
+          <span className="block truncate text-base font-semibold tracking-tight text-white">
             PostGameClarity
           </span>
         ) : (
-          <h1 className="truncate text-base sm:text-lg font-semibold tracking-tight text-slate-100">
+          <h1 className="truncate text-base sm:text-lg font-semibold tracking-tight text-white">
             PostGameClarity
           </h1>
         )}
-        <p className="truncate text-xs text-slate-400">
+        <p className="truncate text-xs text-slate-200">
           Football Telemetry &amp; Workload
         </p>
       </div>
@@ -109,7 +114,7 @@ export function Header({
   const isConnected = garminStatus?.connected ?? false;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-400/10 bg-[#090d14]/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-slate-300/20 bg-[#06090f]/90 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
         {isDetailPage ? (
           <Link
@@ -139,13 +144,13 @@ export function Header({
                   }
                   className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-colors disabled:opacity-60 ${
                     isConnected
-                      ? 'rounded-l-lg border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
-                      : 'rounded-lg border-sky-500/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20'
+                      ? 'rounded-l-lg border-emerald-400/50 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30'
+                      : 'rounded-lg border-sky-400/50 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30'
                   }`}
                 >
                   <RefreshCw
                     className={`h-3.5 w-3.5 ${
-                      isConnected ? 'text-emerald-400' : 'text-sky-400'
+                      isConnected ? 'text-emerald-300' : 'text-sky-300'
                     } ${garminSyncing ? 'animate-spin' : ''}`}
                   />
                   <span>
@@ -162,12 +167,29 @@ export function Header({
                     onClick={onGarminLock}
                     title="Disconnect Garmin key from this browser"
                     aria-label="Disconnect Garmin key"
-                    className="inline-flex items-center rounded-r-lg border border-l-0 border-emerald-500/30 bg-emerald-500/10 px-2 py-1.5 text-xs sm:text-sm text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                    className="inline-flex items-center rounded-r-lg border border-l-0 border-emerald-400/50 bg-emerald-500/20 px-2 py-1.5 text-xs sm:text-sm text-emerald-200 transition-colors hover:bg-emerald-500/30"
                   >
                     <Lock className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
+            )}
+
+            {matchCount > 0 && onToggleGuide && (
+              <button
+                type="button"
+                onClick={onToggleGuide}
+                aria-pressed={guideOpen}
+                title="How to read the dashboard"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+                  guideOpen
+                    ? 'border-sky-400/60 bg-sky-500/25 text-white'
+                    : 'border-slate-300/30 bg-[#131c2e] text-slate-100 hover:border-slate-200/50 hover:text-white'
+                }`}
+              >
+                <HelpCircle className="h-3.5 w-3.5 text-sky-300" />
+                <span>Guide</span>
+              </button>
             )}
 
             <button
@@ -185,9 +207,9 @@ export function Header({
               onClick={onExportBackup}
               disabled={matchCount === 0}
               title="Export JSON Backup"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/15 bg-[#111824] px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-200 transition-colors hover:border-slate-400/30 hover:bg-slate-800/70 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/30 bg-[#131c2e] px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-100 transition-colors hover:border-slate-200/50 hover:bg-slate-800/80 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <Download className="h-3.5 w-3.5 text-slate-300" />
+              <Download className="h-3.5 w-3.5 text-slate-200" />
               <span>Backup</span>
             </button>
 
@@ -195,9 +217,9 @@ export function Header({
               type="button"
               onClick={() => restoreInputRef.current?.click()}
               title="Restore JSON Backup"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-400/15 bg-[#111824] px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-200 transition-colors hover:border-slate-400/30 hover:bg-slate-800/70"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/30 bg-[#131c2e] px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-100 transition-colors hover:border-slate-200/50 hover:bg-slate-800/80"
             >
-              <Upload className="h-3.5 w-3.5 text-slate-300" />
+              <Upload className="h-3.5 w-3.5 text-slate-200" />
               <span>Restore</span>
             </button>
 
@@ -220,7 +242,7 @@ export function Header({
               onClick={onRequestClearAll}
               disabled={matchCount === 0}
               title="Clear All Matches"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/20 bg-red-500/10 px-2.5 py-1.5 text-xs sm:text-sm font-medium text-red-300 transition-colors hover:border-red-500/35 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/20 px-2.5 py-1.5 text-xs sm:text-sm font-medium text-red-200 transition-colors hover:border-red-400/60 hover:bg-red-500/30 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Clear</span>

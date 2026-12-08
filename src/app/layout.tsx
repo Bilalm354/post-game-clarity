@@ -37,7 +37,7 @@ export default function RootLayout({
       lang="en"
       className={`dark ${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#090d14] text-slate-100 font-sans selection:bg-blue-600/30 selection:text-sky-200">
+      <body className="min-h-full flex flex-col bg-[#06090f] text-white font-sans selection:bg-blue-600/35 selection:text-sky-100">
         {children}
       </body>
     </html>
