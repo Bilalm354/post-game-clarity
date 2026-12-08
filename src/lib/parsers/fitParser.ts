@@ -1,7 +1,7 @@
 import FitParser, { type ParsedFit } from 'fit-file-parser';
 import { GPS_SPIKE_SPEED_KMH, MAX_GAP_SEC } from '../constants';
 import { computeMatchMetrics } from '../metrics';
-import type { GpsPoint, MatchRecord, TelemetrySample } from '../types';
+import type { GpsPoint, MatchRecord, MatchSource, TelemetrySample } from '../types';
 
 type ExtendedParsedRecord = NonNullable<ParsedFit['records']>[number] & {
   elapsed_time?: number;
@@ -70,9 +70,16 @@ function toArrayBuffer(input: ArrayBuffer | Uint8Array): ArrayBuffer {
   return copy.buffer;
 }
 
+export interface ParseFitOptions {
+  titleOverride?: string;
+  sourceOverride?: MatchSource;
+  garminActivityId?: string;
+}
+
 export async function parseFitBuffer(
   buffer: ArrayBuffer | Uint8Array,
-  fileName?: string
+  fileName?: string,
+  options?: ParseFitOptions
 ): Promise<MatchRecord> {
   const parser = new FitParser({
     force: true,
@@ -231,16 +238,18 @@ export async function parseFitBuffer(
       : '');
 
   const title =
-    baseTitle && !/^\d+$/.test(baseTitle)
+    options?.titleOverride?.trim() ||
+    (baseTitle && !/^\d+$/.test(baseTitle)
       ? baseTitle
-      : sportLabel || 'Football Match';
+      : sportLabel || 'Football Match');
 
   return computeMatchMetrics({
     title,
     startTime,
     durationSec,
-    source: 'fit',
+    source: options?.sourceOverride ?? 'fit',
     sourceFileName: fileName,
+    garminActivityId: options?.garminActivityId,
     samples,
     gpsTrack,
     hasGpsOverride: gpsTrack.length >= 10,

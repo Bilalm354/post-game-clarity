@@ -9,6 +9,9 @@ class PostGameClarityDB extends Dexie {
     this.version(1).stores({
       matches: 'id, startTime, format',
     });
+    this.version(2).stores({
+      matches: 'id, startTime, format, garminActivityId',
+    });
   }
 }
 
@@ -31,22 +34,46 @@ export async function upsertMatchesDedup(
 
   await db.transaction('rw', db.matches, async () => {
     const uniqueIncoming = new Map<string, MatchRecord>();
+    const seenGarminIds = new Set<string>();
     for (const item of incoming) {
-      if (!uniqueIncoming.has(item.id)) {
-        uniqueIncoming.set(item.id, item);
-      } else {
+      if (
+        uniqueIncoming.has(item.id) ||
+        (item.garminActivityId && seenGarminIds.has(item.garminActivityId))
+      ) {
         skipped += 1;
+        continue;
+      }
+      uniqueIncoming.set(item.id, item);
+      if (item.garminActivityId) {
+        seenGarminIds.add(item.garminActivityId);
       }
     }
 
     for (const [id, match] of uniqueIncoming.entries()) {
-      const existing = await db.matches.get(id);
-      if (existing) {
+      const existingById = await db.matches.get(id);
+      if (existingById) {
+        if (match.garminActivityId && !existingById.garminActivityId) {
+          await db.matches.update(id, {
+            garminActivityId: match.garminActivityId,
+          });
+        }
         skipped += 1;
-      } else {
-        await db.matches.put(match);
-        added += 1;
+        continue;
       }
+
+      if (match.garminActivityId) {
+        const existingByGarmin = await db.matches
+          .where('garminActivityId')
+          .equals(match.garminActivityId)
+          .first();
+        if (existingByGarmin) {
+          skipped += 1;
+          continue;
+        }
+      }
+
+      await db.matches.put(match);
+      added += 1;
     }
   });
 

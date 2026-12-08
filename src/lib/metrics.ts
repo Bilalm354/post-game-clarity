@@ -520,6 +520,7 @@ export interface ComputeMatchMetricsInput {
   avgSpeedOverrideKmh?: number | null;
   maxSpeedOverrideKmh?: number | null;
   extraSpikesFiltered?: number;
+  garminActivityId?: string;
   checkIn?: MatchCheckIn;
   importedAt?: string;
 }
@@ -725,6 +726,9 @@ export function computeMatchMetrics(input: ComputeMatchMetricsInput): MatchRecor
     format,
     source: input.source,
     sourceFileName: input.sourceFileName,
+    ...(input.garminActivityId
+      ? { garminActivityId: input.garminActivityId }
+      : {}),
     hasGps,
     distanceM,
     steadyDistanceM,

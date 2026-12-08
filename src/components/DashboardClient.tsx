@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { computeOverviewKpis } from '@/lib/acwr';
 import { parseAndValidateBackup, serializeBackup } from '@/lib/backup';
@@ -13,17 +13,37 @@ import {
 } from '@/lib/db';
 import { parseMatchFile } from '@/lib/parsers';
 import { generateSampleMatches } from '@/lib/sampleData';
-import type { FormatFilter, MatchFormat, MatchRecord } from '@/lib/types';
+import type {
+  FormatFilter,
+  GarminSyncResponse,
+  GarminSyncStatus,
+  MatchFormat,
+  MatchRecord,
+} from '@/lib/types';
 import { AiCoachModal } from './AiCoachModal';
 import { ConfirmModal } from './ConfirmModal';
 import { FormatFilterPills } from './FormatFilterPills';
 import { Header } from './Header';
 import { KpiStrip } from './KpiStrip';
 import { MatchLog } from './MatchLog';
+import { PinUnlockModal } from './PinUnlockModal';
 import { UploadZone, type UploadNotice } from './UploadZone';
 import { HrZoneChart } from './charts/HrZoneChart';
 import { WeeklyVolumeChart } from './charts/WeeklyVolumeChart';
 import { WorkRateScatterChart } from './charts/WorkRateScatterChart';
+
+const LAST_SYNC_STORAGE_KEY = 'pgc_last_garmin_sync';
+const AUTO_SYNC_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
+const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
+
+function formatLastSyncTime(ms: number | null): string | null {
+  if (!ms || !Number.isFinite(ms)) return null;
+  return new Date(ms).toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
 
 export function DashboardClient() {
   const matches = useLiveQuery(
@@ -37,6 +57,14 @@ export function DashboardClient() {
   const [notice, setNotice] = useState<UploadNotice | null>(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [clearModalOpen, setClearModalOpen] = useState(false);
+
+  const [garminStatus, setGarminStatus] = useState<GarminSyncStatus | null>(null);
+  const [garminSyncing, setGarminSyncing] = useState(false);
+  const [lastGarminSyncMs, setLastGarminSyncMs] = useState<number | null>(null);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+
+  const autoSyncTriggeredRef = useRef(false);
+  const syncingRef = useRef(false);
 
   const allMatches = useMemo(() => matches ?? [], [matches]);
 
@@ -75,6 +103,188 @@ export function DashboardClient() {
     }
     return computeOverviewKpis(filteredMatches);
   }, [filteredMatches]);
+
+  const runGarminSync = useCallback(async (opts: { silent?: boolean } = {}) => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setGarminSyncing(true);
+    if (!opts.silent) {
+      setNotice(null);
+    }
+
+    try {
+      const existing = await db.matches.toArray();
+      const knownGarminIds = existing
+        .map((m) => m.garminActivityId)
+        .filter((v): v is string => typeof v === 'string' && v.length > 0);
+      const knownMatchIds = existing.map((m) => m.id);
+
+      const garminTimes = existing
+        .filter((m) => m.source === 'garmin' || Boolean(m.garminActivityId))
+        .map((m) => new Date(m.startTime).getTime())
+        .filter((ms) => Number.isFinite(ms));
+
+      const sinceMs =
+        garminTimes.length > 0
+          ? Math.max(...garminTimes) - TWO_DAYS_MS
+          : Date.now() - NINETY_DAYS_MS;
+      const sinceIso = new Date(sinceMs).toISOString();
+
+      let startOffset = 0;
+      let totalAdded = 0;
+      let totalSkipped = 0;
+      let batches = 0;
+
+      while (batches < 6) {
+        const res = await fetch('/api/garmin/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sinceIso,
+            knownGarminIds,
+            knownMatchIds,
+            startOffset,
+          }),
+        });
+
+        if (res.status === 401) {
+          setGarminStatus((prev) =>
+            prev ? { ...prev, unlocked: false } : prev
+          );
+          if (!opts.silent) {
+            setPinModalOpen(true);
+          }
+          return;
+        }
+
+        const payload = (await res.json()) as GarminSyncResponse & {
+          error?: string;
+        };
+
+        if (!res.ok) {
+          throw new Error(
+            payload.error ?? `Garmin sync failed (${res.status}).`
+          );
+        }
+
+        if (payload.matches.length > 0) {
+          const { added, skipped } = await upsertMatchesDedup(payload.matches);
+          totalAdded += added;
+          totalSkipped += skipped;
+          for (const m of payload.matches) {
+            if (m.garminActivityId) knownGarminIds.push(m.garminActivityId);
+            knownMatchIds.push(m.id);
+          }
+        } else {
+          totalSkipped += payload.skippedCount;
+        }
+
+        batches += 1;
+        if (!payload.hasMore) break;
+        startOffset = payload.nextOffset;
+      }
+
+      const now = Date.now();
+      window.localStorage.setItem(LAST_SYNC_STORAGE_KEY, String(now));
+      setLastGarminSyncMs(now);
+
+      if (totalAdded > 0) {
+        setNotice({
+          kind: 'success',
+          message: `Synced ${totalAdded} new football ${
+            totalAdded === 1 ? 'match' : 'matches'
+          } from Garmin Connect.`,
+        });
+      } else if (!opts.silent) {
+        setNotice({
+          kind: 'info',
+          message:
+            totalSkipped > 0
+              ? `Garmin Connect is up to date (${totalSkipped} already synced).`
+              : 'Garmin Connect is up to date — no new football matches found.',
+        });
+      }
+    } catch (err) {
+      setNotice({
+        kind: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Garmin sync failed. Check your Personal API key.',
+      });
+    } finally {
+      syncingRef.current = false;
+      setGarminSyncing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let ignore = false;
+
+    async function initGarminSync() {
+      const savedSyncRaw = window.localStorage.getItem(LAST_SYNC_STORAGE_KEY);
+      const savedSyncMs = savedSyncRaw ? Number(savedSyncRaw) : null;
+      if (!ignore && savedSyncMs && Number.isFinite(savedSyncMs)) {
+        setLastGarminSyncMs(savedSyncMs);
+      }
+
+      try {
+        const res = await fetch('/api/garmin/status', { cache: 'no-store' });
+        if (!res.ok || ignore) return;
+        const status = (await res.json()) as GarminSyncStatus;
+        if (ignore) return;
+        setGarminStatus(status);
+
+        if (status.configured && status.unlocked && !autoSyncTriggeredRef.current) {
+          const isStale =
+            !savedSyncMs ||
+            !Number.isFinite(savedSyncMs) ||
+            Date.now() - savedSyncMs > AUTO_SYNC_COOLDOWN_MS;
+          if (isStale) {
+            autoSyncTriggeredRef.current = true;
+            await runGarminSync({ silent: true });
+          }
+        }
+      } catch {
+        // Offline or local static preview without server routes
+      }
+    }
+
+    void initGarminSync();
+    return () => {
+      ignore = true;
+    };
+  }, [runGarminSync]);
+
+  const handleGarminAction = () => {
+    if (!garminStatus) return;
+    if (!garminStatus.configured || !garminStatus.unlocked) {
+      setPinModalOpen(true);
+      return;
+    }
+    void runGarminSync({ silent: false });
+  };
+
+  const handleGarminUnlocked = async () => {
+    setPinModalOpen(false);
+    setGarminStatus((prev) =>
+      prev ? { ...prev, unlocked: true } : { configured: true, garminKeySet: true, pinSet: true, unlocked: true }
+    );
+    await runGarminSync({ silent: false });
+  };
+
+  const handleGarminLock = async () => {
+    try {
+      await fetch('/api/garmin/lock', { method: 'POST' });
+    } catch {
+      // Ignore network errors on lock
+    }
+    setGarminStatus((prev) => (prev ? { ...prev, unlocked: false } : prev));
+    setNotice({
+      kind: 'info',
+      message: 'Locked Garmin sync session on this browser.',
+    });
+  };
 
   const handleFilesSelected = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
@@ -221,11 +431,17 @@ export function DashboardClient() {
   };
 
   const isLoading = matches === undefined;
+  const lastSyncLabel = formatLastSyncTime(lastGarminSyncMs);
 
   return (
     <div className="min-h-screen flex flex-col">
       <Header
         matchCount={allMatches.length}
+        garminStatus={garminStatus}
+        garminSyncing={garminSyncing}
+        garminSyncLabel={lastSyncLabel}
+        onGarminAction={handleGarminAction}
+        onGarminLock={handleGarminLock}
         onOpenAiCoach={() => setAiModalOpen(true)}
         onExportBackup={handleExportBackup}
         onImportBackupFile={handleImportBackup}
@@ -249,7 +465,7 @@ export function DashboardClient() {
           <>
             <UploadZone
               compact={allMatches.length > 0}
-              isBusy={isBusy}
+              isBusy={isBusy || garminSyncing}
               notice={notice}
               onFilesSelected={handleFilesSelected}
               onLoadSampleData={handleLoadSampleData}
@@ -265,7 +481,10 @@ export function DashboardClient() {
                     onChange={setActiveFormat}
                   />
                   <p className="text-xs text-slate-400">
-                    Zero-config defaults · HRmax 190 (auto-lifts to peak) · RHR 55 · High-intensity &gt;15 km/h
+                    {lastSyncLabel && garminStatus?.unlocked
+                      ? `Garmin synced ${lastSyncLabel} · `
+                      : ''}
+                    HRmax 190 (auto-lifts) · RHR 55 · HI &gt;15 km/h
                   </p>
                 </div>
 
@@ -293,6 +512,15 @@ export function DashboardClient() {
         matches={allMatches}
         onClose={() => setAiModalOpen(false)}
       />
+
+      {garminStatus && (
+        <PinUnlockModal
+          open={pinModalOpen}
+          status={garminStatus}
+          onClose={() => setPinModalOpen(false)}
+          onUnlocked={handleGarminUnlocked}
+        />
+      )}
 
       <ConfirmModal
         open={clearModalOpen}

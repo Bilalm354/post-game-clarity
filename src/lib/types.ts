@@ -2,7 +2,7 @@ export type MatchFormat = '5-a-side' | '8-a-side' | '11-a-side';
 
 export type FormatFilter = 'all' | MatchFormat;
 
-export type MatchSource = 'fit' | 'csv' | 'sample';
+export type MatchSource = 'fit' | 'csv' | 'sample' | 'garmin';
 
 export interface GpsPoint {
   lat: number;
@@ -59,6 +59,7 @@ export interface MatchRecord {
   format: MatchFormat;
   source: MatchSource;
   sourceFileName?: string;
+  garminActivityId?: string;
   hasGps: boolean;
   distanceM: number;
   steadyDistanceM: number;
@@ -141,3 +142,20 @@ export interface BackupPayload {
   exportedAt: string;
   matches: MatchRecord[];
 }
+
+export interface GarminSyncStatus {
+  configured: boolean;
+  garminKeySet: boolean;
+  pinSet: boolean;
+  unlocked: boolean;
+}
+
+export interface GarminSyncResponse {
+  matches: MatchRecord[];
+  hasMore: boolean;
+  nextOffset: number;
+  scannedCount: number;
+  downloadedCount: number;
+  skippedCount: number;
+}
+

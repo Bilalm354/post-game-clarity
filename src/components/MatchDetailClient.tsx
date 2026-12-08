@@ -312,7 +312,9 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                       UTC
                     </span>
                     <span>·</span>
-                    <span className="uppercase font-mono">{match.source}</span>
+                    <span className="uppercase font-mono">
+                      {match.source === 'garmin' ? 'Garmin Sync' : match.source}
+                    </span>
                     {!match.hasGps && (
                       <span className="inline-flex items-center gap-1 rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[11px] font-medium text-amber-300">
                         <MapPinOff className="h-3 w-3" />
