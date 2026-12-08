@@ -2,9 +2,9 @@ import { zipSync } from 'fflate';
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
 import { describe, expect, it } from 'vitest';
 import {
-  createSessionToken,
-  verifyAppPin,
-  verifySessionToken,
+  createEncryptedKeyCookie,
+  readKeyFromCookie,
+  resolveGarminApiKey,
 } from '../garmin/auth';
 import { parseGarminJwtToken } from '../garmin/client';
 import {
@@ -176,20 +176,16 @@ describe('Garmin Personal API JWT parsing & PIN session security', () => {
     expect(wrapped.expiresAtMs).toBe(expSec * 1000);
   });
 
-  it('verifies APP_SYNC_PIN and HMAC session tokens while rejecting tampered or expired tokens', () => {
-    expect(verifyAppPin('482910', '482910')).toBe(true);
-    expect(verifyAppPin('482911', '482910')).toBe(false);
-    expect(verifyAppPin('', '482910')).toBe(false);
+  it('encrypts and decrypts Garmin Personal API key in HttpOnly cookie and rejects tampered cookies', () => {
+    const secret = 'test-encryption-secret';
+    const sampleKey = 'garmin_personal_key_1234567890';
+    const cookie = createEncryptedKeyCookie(sampleKey, secret);
 
-    const secret = 'test-signing-secret';
-    const now = 1_700_000_000_000;
-    const token = createSessionToken(now, secret);
-
-    expect(verifySessionToken(token, now + 1000, secret)).toBe(true);
-    expect(verifySessionToken(token, now + 100 * 86_400_000, secret)).toBe(
-      false
-    );
-    expect(verifySessionToken(`${token}00`, now + 1000, secret)).toBe(false);
-    expect(verifySessionToken(token, now + 1000, 'wrong-secret')).toBe(false);
+    expect(cookie).not.toContain(sampleKey);
+    expect(readKeyFromCookie(cookie, secret)).toBe(sampleKey);
+    expect(resolveGarminApiKey(cookie, secret)).toBe(sampleKey);
+    expect(readKeyFromCookie(`${cookie}tampered`, secret)).toBeNull();
+    expect(readKeyFromCookie(cookie, 'wrong-secret')).toBeNull();
+    expect(readKeyFromCookie(undefined, secret)).toBeNull();
   });
 });

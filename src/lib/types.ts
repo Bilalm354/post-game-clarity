@@ -144,10 +144,8 @@ export interface BackupPayload {
 }
 
 export interface GarminSyncStatus {
-  configured: boolean;
-  garminKeySet: boolean;
-  pinSet: boolean;
-  unlocked: boolean;
+  connected: boolean;
+  hasEnvKey: boolean;
 }
 
 export interface GarminSyncResponse {

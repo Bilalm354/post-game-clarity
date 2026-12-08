@@ -149,7 +149,7 @@ export function DashboardClient() {
 
         if (res.status === 401) {
           setGarminStatus((prev) =>
-            prev ? { ...prev, unlocked: false } : prev
+            prev ? { ...prev, connected: false } : prev
           );
           if (!opts.silent) {
             setPinModalOpen(true);
@@ -235,7 +235,7 @@ export function DashboardClient() {
         if (ignore) return;
         setGarminStatus(status);
 
-        if (status.configured && status.unlocked && !autoSyncTriggeredRef.current) {
+        if (status.connected && !autoSyncTriggeredRef.current) {
           const isStale =
             !savedSyncMs ||
             !Number.isFinite(savedSyncMs) ||
@@ -258,17 +258,17 @@ export function DashboardClient() {
 
   const handleGarminAction = () => {
     if (!garminStatus) return;
-    if (!garminStatus.configured || !garminStatus.unlocked) {
+    if (!garminStatus.connected) {
       setPinModalOpen(true);
       return;
     }
     void runGarminSync({ silent: false });
   };
 
-  const handleGarminUnlocked = async () => {
+  const handleGarminConnected = async () => {
     setPinModalOpen(false);
     setGarminStatus((prev) =>
-      prev ? { ...prev, unlocked: true } : { configured: true, garminKeySet: true, pinSet: true, unlocked: true }
+      prev ? { ...prev, connected: true } : { connected: true, hasEnvKey: false }
     );
     await runGarminSync({ silent: false });
   };
@@ -277,12 +277,12 @@ export function DashboardClient() {
     try {
       await fetch('/api/garmin/lock', { method: 'POST' });
     } catch {
-      // Ignore network errors on lock
+      // Ignore network errors on disconnect
     }
-    setGarminStatus((prev) => (prev ? { ...prev, unlocked: false } : prev));
+    setGarminStatus((prev) => (prev ? { ...prev, connected: false } : prev));
     setNotice({
       kind: 'info',
-      message: 'Locked Garmin sync session on this browser.',
+      message: 'Disconnected Garmin key from this browser.',
     });
   };
 
@@ -481,7 +481,7 @@ export function DashboardClient() {
                     onChange={setActiveFormat}
                   />
                   <p className="text-xs text-slate-400">
-                    {lastSyncLabel && garminStatus?.unlocked
+                    {lastSyncLabel && garminStatus?.connected
                       ? `Garmin synced ${lastSyncLabel} · `
                       : ''}
                     HRmax 190 (auto-lifts) · RHR 55 · HI &gt;15 km/h
@@ -516,9 +516,8 @@ export function DashboardClient() {
       {garminStatus && (
         <PinUnlockModal
           open={pinModalOpen}
-          status={garminStatus}
           onClose={() => setPinModalOpen(false)}
-          onUnlocked={handleGarminUnlocked}
+          onConnected={handleGarminConnected}
         />
       )}
 

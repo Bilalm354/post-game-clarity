@@ -1,10 +1,10 @@
 # PostGameClarity
 
-Mobile-first dark-mode football telemetry & workload dashboard built for zero-config Garmin `.fit` and `.csv` match data. Matches live locally in your browser via IndexedDB (Dexie), with optional automatic sync directly from Garmin Connect's official Personal API.
+Mobile-first dark-mode football telemetry & workload dashboard built for zero-config Garmin `.fit` and `.csv` match data. Matches live locally in your browser via IndexedDB (Dexie), with zero-env-var automatic sync directly from Garmin Connect's official Personal API.
 
 ## Features
 
-- **Direct Automatic Garmin Sync (v2)**: Connects directly to Garmin Connect's free official Personal API (`personal.connectapi.garmin.com`) via server-only environment variables (`GARMIN_PERSONAL_API_KEY` + `APP_SYNC_PIN`). Automatically pulls new football/soccer `.fit` matches on open (90-day initial backfill, incremental thereafter) while deduplicating against manual uploads.
+- **Direct Automatic Garmin Sync (v2)**: Connects directly to Garmin Connect's free official Personal API (`personal.connectapi.garmin.com`) right inside the app — click **Connect Garmin** and paste your Personal API key once (stored in an AES-256-GCM encrypted `HttpOnly` cookie on your browser/phone). Automatically pulls new football/soccer `.fit` matches on open (90-day initial backfill, incremental thereafter) while deduplicating against manual uploads.
 - **Zero-Config Manual Upload**: Drag-and-drop or mobile-tap upload for Garmin `.fit` binary files and `.csv` exports (Garmin Connect activity summaries and per-record telemetry streams), plus **Load Sample Football Data** (8 matches across 4 weeks: 4 Tuesday 5-a-side & 4 Thursday 8-a-side — 7 outdoor GPS + 1 indoor no-GPS).
 - **Deterministic Deduplication**: Matches are hashed by UTC start time (minute resolution) + duration (plus `garminActivityId`) so syncing or re-uploading never duplicates and preserves post-match check-ins and format overrides.
 - **Physiological Defaults**:
@@ -22,14 +22,13 @@ Mobile-first dark-mode football telemetry & workload dashboard built for zero-co
   - AI Coach brief modal exporting the last 4 weeks of deltas, format averages, RPE/leg freshness, and lean JSON (omitting `gpsTrack`)
   - 1-tap JSON Backup Export, Restore, and Clear All (with confirmation)
 
-## Automatic Garmin Sync Setup (2 Env Vars)
+## Automatic Garmin Sync Setup (Zero Env Vars Needed)
 
-1. Sign in to Garmin Connect Web and generate a free **Personal API Key** (choose up to 1-year expiry, read-only):
+1. Sign in to Garmin Connect Web and generate a free read-only **Personal API Key** (pick up to 1-year expiry):
    https://connect.garmin.com/app/settings/personalApiToken
-2. In your Vercel Project → **Settings → Environment Variables** (or `.env.local` locally), add:
-   - `GARMIN_PERSONAL_API_KEY` — your generated Garmin Personal API key
-   - `APP_SYNC_PIN` — a personal passcode you'll enter once per browser/phone to unlock sync
-3. Redeploy on Vercel, open PostGameClarity, click **Unlock Garmin**, and enter your `APP_SYNC_PIN`. Future opens automatically sync new football matches in the background.
+2. Deploy PostGameClarity to Vercel (no environment variables required) and open the app.
+3. Click **Connect Garmin** in the header and paste your Garmin Personal API key once. It is encrypted into an `HttpOnly` cookie on that device, pulls your last 90 days of football `.fit` matches, and auto-syncs new matches on future visits.
+   - *(Optional)* You can also set `GARMIN_PERSONAL_API_KEY` as a server environment variable if you want a server-wide default key.
 
 ## Local Development & Verification
 

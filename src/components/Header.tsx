@@ -106,8 +106,7 @@ export function Header({
     </div>
   );
 
-  const isConfigured = garminStatus?.configured ?? false;
-  const isUnlocked = garminStatus?.unlocked ?? false;
+  const isConnected = garminStatus?.connected ?? false;
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-400/10 bg-[#090d14]/85 backdrop-blur-md">
@@ -132,49 +131,37 @@ export function Header({
                   onClick={onGarminAction}
                   disabled={garminSyncing}
                   title={
-                    isUnlocked
+                    isConnected
                       ? garminSyncLabel
                         ? `Last synced ${garminSyncLabel}`
                         : 'Sync new football activities from Garmin Connect'
-                      : isConfigured
-                      ? 'Unlock Garmin Connect Sync'
-                      : 'Configure Garmin Connect Sync'
+                      : 'Connect Garmin Personal API'
                   }
                   className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-colors disabled:opacity-60 ${
-                    isUnlocked
+                    isConnected
                       ? 'rounded-l-lg border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
-                      : isConfigured
-                      ? 'rounded-lg border-sky-500/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20'
-                      : 'rounded-lg border-slate-400/15 bg-[#111824] text-slate-300 hover:border-slate-400/30 hover:text-white'
+                      : 'rounded-lg border-sky-500/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20'
                   }`}
                 >
-                  {isUnlocked ? (
-                    <RefreshCw
-                      className={`h-3.5 w-3.5 text-emerald-400 ${
-                        garminSyncing ? 'animate-spin' : ''
-                      }`}
-                    />
-                  ) : isConfigured ? (
-                    <Lock className="h-3.5 w-3.5 text-sky-400" />
-                  ) : (
-                    <RefreshCw className="h-3.5 w-3.5 text-slate-400" />
-                  )}
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${
+                      isConnected ? 'text-emerald-400' : 'text-sky-400'
+                    } ${garminSyncing ? 'animate-spin' : ''}`}
+                  />
                   <span>
                     {garminSyncing
                       ? 'Syncing...'
-                      : isUnlocked
+                      : isConnected
                       ? 'Sync Garmin'
-                      : isConfigured
-                      ? 'Unlock Garmin'
-                      : 'Garmin Sync'}
+                      : 'Connect Garmin'}
                   </span>
                 </button>
-                {isUnlocked && onGarminLock && (
+                {isConnected && onGarminLock && (
                   <button
                     type="button"
                     onClick={onGarminLock}
-                    title="Lock Garmin Sync session"
-                    aria-label="Lock Garmin Sync session"
+                    title="Disconnect Garmin key from this browser"
+                    aria-label="Disconnect Garmin key"
                     className="inline-flex items-center rounded-r-lg border border-l-0 border-emerald-500/30 bg-emerald-500/10 px-2 py-1.5 text-xs sm:text-sm text-emerald-300 transition-colors hover:bg-emerald-500/20"
                   >
                     <Lock className="h-3.5 w-3.5" />

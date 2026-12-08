@@ -1,21 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   GARMIN_SESSION_COOKIE,
-  getGarminConfigStatus,
-  verifySessionToken,
+  getGarminPersonalApiKeyFromEnv,
+  resolveGarminApiKey,
 } from '@/lib/garmin/auth';
 
 export async function GET(request: NextRequest) {
-  const config = getGarminConfigStatus();
   const cookieVal = request.cookies.get(GARMIN_SESSION_COOKIE)?.value;
-  const unlocked = config.configured && verifySessionToken(cookieVal);
+  const hasEnvKey = getGarminPersonalApiKeyFromEnv().length > 0;
+  const connected = resolveGarminApiKey(cookieVal) !== null;
 
   return NextResponse.json(
     {
-      configured: config.configured,
-      garminKeySet: config.garminKeySet,
-      pinSet: config.pinSet,
-      unlocked,
+      connected,
+      hasEnvKey,
     },
     {
       headers: {

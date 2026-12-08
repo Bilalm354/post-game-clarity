@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   GARMIN_SESSION_COOKIE,
-  getGarminConfigStatus,
-  getGarminPersonalApiKey,
-  verifySessionToken,
+  resolveGarminApiKey,
 } from '@/lib/garmin/auth';
 import {
   GarminApiError,
@@ -22,21 +20,12 @@ interface SyncBody {
 }
 
 export async function POST(request: NextRequest) {
-  const config = getGarminConfigStatus();
-  if (!config.configured) {
-    return NextResponse.json(
-      {
-        error:
-          'Garmin Sync is not configured. Add GARMIN_PERSONAL_API_KEY and APP_SYNC_PIN to environment variables.',
-      },
-      { status: 503 }
-    );
-  }
-
   const cookieVal = request.cookies.get(GARMIN_SESSION_COOKIE)?.value;
-  if (!verifySessionToken(cookieVal)) {
+  const apiKey = resolveGarminApiKey(cookieVal);
+
+  if (!apiKey) {
     return NextResponse.json(
-      { error: 'Garmin sync is locked. Enter your sync PIN to unlock.' },
+      { error: 'Garmin is not connected. Paste your Personal API key to connect.' },
       { status: 401 }
     );
   }
@@ -76,7 +65,6 @@ export async function POST(request: NextRequest) {
       : 0;
 
   try {
-    const apiKey = getGarminPersonalApiKey();
     const result = await syncGarminFootballMatches(apiKey, {
       sinceDate,
       knownGarminIds,

@@ -1,32 +1,30 @@
 'use client';
 
 import { useState } from 'react';
-import { ExternalLink, KeyRound, Lock, Loader2, X } from 'lucide-react';
-import type { GarminSyncStatus } from '@/lib/types';
+import { ExternalLink, KeyRound, Loader2, X } from 'lucide-react';
 
 interface PinUnlockModalProps {
   open: boolean;
-  status: GarminSyncStatus;
   onClose: () => void;
-  onUnlocked: () => void;
+  onConnected: () => void;
 }
 
 export function PinUnlockModal({
   open,
-  status,
   onClose,
-  onUnlocked,
+  onConnected,
 }: PinUnlockModalProps) {
-  const [pin, setPin] = useState('');
+  const [apiKey, setApiKey] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
 
-  const handleUnlockSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pin.trim()) {
-      setError('Enter your sync PIN.');
+    const trimmed = apiKey.trim();
+    if (trimmed.length < 10) {
+      setError('Paste your Garmin Personal API key.');
       return;
     }
 
@@ -34,22 +32,22 @@ export function PinUnlockModal({
     setError(null);
 
     try {
-      const res = await fetch('/api/garmin/unlock', {
+      const res = await fetch('/api/garmin/connect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin }),
+        body: JSON.stringify({ apiKey: trimmed }),
       });
 
-      const data = (await res.json()) as { error?: string; unlocked?: boolean };
+      const data = (await res.json()) as { error?: string; connected?: boolean };
       if (!res.ok) {
-        setError(data.error ?? 'Failed to unlock Garmin sync.');
+        setError(data.error ?? 'Failed to save Garmin Personal API key.');
         return;
       }
 
-      setPin('');
-      onUnlocked();
+      setApiKey('');
+      onConnected();
     } catch {
-      setError('Network error while checking sync PIN.');
+      setError('Network error while connecting Garmin key.');
     } finally {
       setSubmitting(false);
     }
@@ -66,19 +64,13 @@ export function PinUnlockModal({
         <div className="flex items-center justify-between gap-3 border-b border-slate-400/10 px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/20 text-sky-400">
-              {status.configured ? (
-                <Lock className="h-4 w-4" />
-              ) : (
-                <KeyRound className="h-4 w-4" />
-              )}
+              <KeyRound className="h-4 w-4" />
             </div>
             <h2
               id="garmin-modal-title"
               className="text-base font-semibold text-slate-100"
             >
-              {status.configured
-                ? 'Unlock Direct Garmin Sync'
-                : 'Configure Direct Garmin Sync'}
+              Connect Garmin Personal API
             </h2>
           </div>
 
@@ -92,130 +84,68 @@ export function PinUnlockModal({
           </button>
         </div>
 
-        {!status.configured ? (
-          <div className="space-y-4 p-5 text-sm text-slate-300">
-            <p className="leading-relaxed text-slate-400">
-              Add 2 server-only environment variables in Vercel (or{' '}
-              <code className="rounded bg-[#0c121c] px-1.5 py-0.5 font-mono text-xs text-sky-300">
-                .env.local
-              </code>
-              ) to pull your Garmin football matches automatically:
+        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          <div className="surface-well rounded-xl p-3.5 text-xs text-slate-300 space-y-1.5">
+            <p className="text-slate-400">
+              1. Generate a free read-only key (pick 1-year expiry) in Garmin Connect:
             </p>
-
-            <div className="surface-well space-y-3 rounded-xl p-4 text-xs">
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-sky-300">
-                    GARMIN_PERSONAL_API_KEY
-                  </span>
-                  <span
-                    className={
-                      status.garminKeySet
-                        ? 'text-emerald-400'
-                        : 'text-amber-400'
-                    }
-                  >
-                    {status.garminKeySet ? 'Set' : 'Missing'}
-                  </span>
-                </div>
-                <p className="mt-1 text-slate-400">
-                  Generate a free read-only key (up to 1-year expiry) in Garmin
-                  Connect Web settings.
-                </p>
-                <a
-                  href="https://connect.garmin.com/app/settings/personalApiToken"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-1.5 inline-flex items-center gap-1 font-medium text-sky-400 hover:text-sky-300"
-                >
-                  <span>Open Garmin Personal API Key page</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-
-              <div className="border-t border-slate-400/10 pt-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-semibold text-sky-300">
-                    APP_SYNC_PIN
-                  </span>
-                  <span
-                    className={
-                      status.pinSet ? 'text-emerald-400' : 'text-amber-400'
-                    }
-                  >
-                    {status.pinSet ? 'Set' : 'Missing'}
-                  </span>
-                </div>
-                <p className="mt-1 text-slate-400">
-                  Your personal passcode to unlock automatic Garmin sync on each
-                  device.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex justify-end">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-blue-500"
-              >
-                Got it
-              </button>
-            </div>
+            <a
+              href="https://connect.garmin.com/app/settings/personalApiToken"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-medium text-sky-400 hover:text-sky-300"
+            >
+              <span>Open Garmin Personal API Key page</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+            <p className="pt-1 text-slate-400">
+              2. Paste it below. It is encrypted into an <span className="font-mono text-slate-200">HttpOnly</span> cookie on this device — zero Vercel env vars needed.
+            </p>
           </div>
-        ) : (
-          <form onSubmit={handleUnlockSubmit} className="space-y-4 p-5">
-            <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
-              Enter your{' '}
-              <span className="font-mono text-slate-200">APP_SYNC_PIN</span>{' '}
-              once on this browser. Your Garmin Personal API key stays strictly
-              on the server.
+
+          <div>
+            <label
+              htmlFor="garmin-api-key-input"
+              className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
+            >
+              Garmin Personal API Key
+            </label>
+            <input
+              id="garmin-api-key-input"
+              type="password"
+              autoFocus
+              autoComplete="off"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder="Paste your Garmin Personal API key"
+              className="w-full rounded-xl border border-slate-400/20 bg-[#0c121c] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+
+          {error && (
+            <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
+              {error}
             </p>
+          )}
 
-            <div>
-              <label
-                htmlFor="garmin-sync-pin"
-                className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
-              >
-                Sync PIN
-              </label>
-              <input
-                id="garmin-sync-pin"
-                type="password"
-                autoFocus
-                autoComplete="current-password"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                placeholder="Enter your APP_SYNC_PIN"
-                className="w-full rounded-xl border border-slate-400/20 bg-[#0c121c] px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            {error && (
-              <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200">
-                {error}
-              </p>
-            )}
-
-            <div className="flex justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg border border-slate-400/20 px-4 py-2 text-xs sm:text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-50"
-              >
-                {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{submitting ? 'Unlocking...' : 'Unlock & Sync'}</span>
-              </button>
-            </div>
-          </form>
-        )}
+          <div className="flex justify-end gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-slate-400/20 px-4 py-2 text-xs sm:text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:opacity-50"
+            >
+              {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              <span>{submitting ? 'Connecting...' : 'Connect & Sync'}</span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

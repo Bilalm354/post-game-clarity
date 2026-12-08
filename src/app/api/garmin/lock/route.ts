@@ -5,7 +5,7 @@ import {
 } from '@/lib/garmin/auth';
 
 export async function POST() {
-  const response = NextResponse.json({ ok: true, unlocked: false });
+  const response = NextResponse.json({ ok: true, connected: false });
   response.cookies.set(GARMIN_SESSION_COOKIE, '', {
     ...getSessionCookieOptions(),
     maxAge: 0,

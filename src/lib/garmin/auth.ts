@@ -3,109 +3,79 @@ import crypto from 'node:crypto';
 export const GARMIN_SESSION_COOKIE = 'pgc_sync_session';
 const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000; // 90 days
 
-export interface GarminConfigStatus {
-  configured: boolean;
-  garminKeySet: boolean;
-  pinSet: boolean;
-}
-
-export function getGarminPersonalApiKey(): string {
+export function getGarminPersonalApiKeyFromEnv(): string {
   return (process.env.GARMIN_PERSONAL_API_KEY ?? '').trim();
 }
 
-export function getAppSyncPin(): string {
-  return (process.env.APP_SYNC_PIN ?? '').trim();
+function deriveEncryptionKey(secretOverride?: string): Buffer {
+  const seed =
+    secretOverride?.trim() ||
+    process.env.APP_SESSION_SECRET?.trim() ||
+    process.env.VERCEL_PROJECT_ID?.trim() ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
+    'postgame-clarity-v2-local-cookie-key';
+
+  return crypto.createHash('sha256').update(`pgc-aes:${seed}`).digest();
 }
 
-export function getGarminConfigStatus(): GarminConfigStatus {
-  const garminKeySet = getGarminPersonalApiKey().length > 0;
-  const pinSet = getAppSyncPin().length > 0;
-  return {
-    configured: garminKeySet && pinSet,
-    garminKeySet,
-    pinSet,
-  };
-}
-
-function deriveSigningSecret(secretOverride?: string): Buffer {
-  if (secretOverride && secretOverride.length > 0) {
-    return crypto.createHash('sha256').update(secretOverride).digest();
-  }
-  const explicit = (process.env.APP_SESSION_SECRET ?? '').trim();
-  if (explicit.length > 0) {
-    return crypto.createHash('sha256').update(explicit).digest();
-  }
-  const pin = getAppSyncPin();
-  const key = getGarminPersonalApiKey();
-  return crypto
-    .createHash('sha256')
-    .update(`pgc-v2:${pin}:${key}`)
-    .digest();
-}
-
-export function verifyAppPin(
-  candidate: string,
-  expectedPinOverride?: string
-): boolean {
-  const expected = (expectedPinOverride ?? getAppSyncPin()).trim();
-  const submitted = candidate.trim();
-  if (expected.length === 0 || submitted.length === 0) {
-    return false;
-  }
-
-  const expectedDigest = crypto.createHash('sha256').update(expected).digest();
-  const candidateDigest = crypto
-    .createHash('sha256')
-    .update(submitted)
-    .digest();
-  return crypto.timingSafeEqual(expectedDigest, candidateDigest);
-}
-
-export function createSessionToken(
-  nowMs: number = Date.now(),
+/**
+ * Encrypts the user's Garmin Personal API key into an AES-256-GCM cookie payload.
+ * Format: `<iv_b64url>.<tag_b64url>.<ciphertext_b64url>`
+ */
+export function createEncryptedKeyCookie(
+  apiKey: string,
   secretOverride?: string
 ): string {
-  const expiresAtMs = nowMs + SESSION_TTL_MS;
-  const payload = String(expiresAtMs);
-  const sig = crypto
-    .createHmac('sha256', deriveSigningSecret(secretOverride))
-    .update(payload)
-    .digest('hex');
-  return `${payload}.${sig}`;
+  const trimmed = apiKey.trim();
+  const key = deriveEncryptionKey(secretOverride);
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const encrypted = Buffer.concat([
+    cipher.update(trimmed, 'utf8'),
+    cipher.final(),
+  ]);
+  const tag = cipher.getAuthTag();
+
+  return `${iv.toString('base64url')}.${tag.toString('base64url')}.${encrypted.toString('base64url')}`;
 }
 
-export function verifySessionToken(
-  token: string | undefined,
-  nowMs: number = Date.now(),
+export function readKeyFromCookie(
+  cookieValue: string | undefined,
   secretOverride?: string
-): boolean {
-  if (!token) return false;
-  const dotIdx = token.indexOf('.');
-  if (dotIdx <= 0) return false;
+): string | null {
+  if (!cookieValue) return null;
+  const parts = cookieValue.split('.');
+  if (parts.length !== 3) return null;
 
-  const payload = token.slice(0, dotIdx);
-  const providedSigHex = token.slice(dotIdx + 1);
-  if (!/^\d+$/.test(payload) || !/^[0-9a-f]{64}$/i.test(providedSigHex)) {
-    return false;
+  try {
+    const [ivB64, tagB64, dataB64] = parts;
+    const iv = Buffer.from(ivB64, 'base64url');
+    const tag = Buffer.from(tagB64, 'base64url');
+    const data = Buffer.from(dataB64, 'base64url');
+
+    if (iv.length !== 12 || tag.length !== 16 || data.length === 0) {
+      return null;
+    }
+
+    const key = deriveEncryptionKey(secretOverride);
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
+    const apiKey = decrypted.toString('utf8').trim();
+    return apiKey.length > 0 ? apiKey : null;
+  } catch {
+    return null;
   }
+}
 
-  const expiresAtMs = Number(payload);
-  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= nowMs) {
-    return false;
-  }
-
-  const expectedSigHex = crypto
-    .createHmac('sha256', deriveSigningSecret(secretOverride))
-    .update(payload)
-    .digest('hex');
-
-  const providedBuf = Buffer.from(providedSigHex, 'hex');
-  const expectedBuf = Buffer.from(expectedSigHex, 'hex');
-  if (providedBuf.length !== expectedBuf.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(providedBuf, expectedBuf);
+export function resolveGarminApiKey(
+  cookieValue: string | undefined,
+  secretOverride?: string
+): string | null {
+  const fromCookie = readKeyFromCookie(cookieValue, secretOverride);
+  if (fromCookie) return fromCookie;
+  const fromEnv = getGarminPersonalApiKeyFromEnv();
+  return fromEnv.length > 0 ? fromEnv : null;
 }
 
 export function getSessionCookieOptions() {
