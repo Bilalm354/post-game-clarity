@@ -83,10 +83,10 @@ export function WeeklyVolumeChart({ matches }: WeeklyVolumeChartProps) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm sm:text-base font-semibold text-white">
-            Weekly Volume &amp; Intensity
+            Weekly Distance
           </h2>
           <p className="text-xs text-slate-200">
-            Blue = steady jog/run (≤15 km/h) · Cyan = fast bursts (&gt;15 km/h)
+            Steady running (blue) vs fast bursts over 15 km/h (cyan)
           </p>
         </div>
         <div className="flex items-center gap-3 text-[11px] text-slate-100">
@@ -112,7 +112,7 @@ export function WeeklyVolumeChart({ matches }: WeeklyVolumeChartProps) {
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <BarChart
               data={data}
-              margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+              margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
             >
               <CartesianGrid
                 strokeDasharray="3 3"
@@ -127,6 +127,7 @@ export function WeeklyVolumeChart({ matches }: WeeklyVolumeChartProps) {
                 axisLine={false}
               />
               <YAxis
+                width={48}
                 stroke="#cbd5e1"
                 fontSize={11}
                 tickLine={false}

@@ -432,14 +432,14 @@ export function PitchCanvas({
 
   return (
     <section
-      aria-label="Relative pitch GPS canvas"
+      aria-label="Pitch GPS movement map"
       className="surface-card rounded-2xl p-4 sm:p-6 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold text-white">
-              Relative Pitch Canvas
+              Where You Ran
             </h2>
             {pitchFootprint && (
               <span className="telemetry-num rounded-full border border-sky-400/45 bg-sky-500/20 px-2 py-0.5 font-mono text-[11px] font-medium text-sky-200">
@@ -448,9 +448,9 @@ export function PitchCanvas({
             )}
           </div>
           <p className="text-xs text-slate-200 telemetry-num">
-            PCA-rotated XY track ({normalizedPoints.filter((p) => !p.offPitch).length} on-pitch points
+            GPS movement on the pitch (walk-offs filtered out
             {spikesFiltered > 0
-              ? ` · ${spikesFiltered} GPS spike${spikesFiltered === 1 ? '' : 's'} >38 km/h filtered`
+              ? ` · ${spikesFiltered} GPS spike${spikesFiltered === 1 ? '' : 's'} >38 km/h removed`
               : ''}
             )
           </p>
@@ -472,7 +472,7 @@ export function PitchCanvas({
             }`}
           >
             <Route className="h-3.5 w-3.5" />
-            <span>XY Trace</span>
+            <span>Run Path</span>
           </button>
           <button
             type="button"
@@ -485,7 +485,7 @@ export function PitchCanvas({
             }`}
           >
             <Flame className="h-3.5 w-3.5" />
-            <span>Heat</span>
+            <span>Heatmap</span>
           </button>
         </div>
       </div>

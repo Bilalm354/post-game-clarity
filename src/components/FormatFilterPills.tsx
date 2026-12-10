@@ -25,9 +25,13 @@ export function FormatFilterPills({
     counts[m.format] += 1;
   }
 
+  const visibleFormats = MATCH_FORMATS.filter(
+    (f) => counts[f] > 0 || activeFormat === f
+  );
+
   const options: Array<{ value: FormatFilter; label: string }> = [
-    { value: 'all', label: 'All Formats' },
-    ...MATCH_FORMATS.map((f) => ({ value: f, label: f })),
+    { value: 'all', label: 'All' },
+    ...visibleFormats.map((f) => ({ value: f, label: f })),
   ];
 
   return (
@@ -44,7 +48,7 @@ export function FormatFilterPills({
             type="button"
             onClick={() => onChange(opt.value)}
             aria-pressed={isActive}
-            className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+            className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               isActive
                 ? 'bg-blue-600 text-white shadow-sm ring-1 ring-sky-300/40'
                 : 'border border-slate-300/30 bg-[#131c2e] text-slate-100 hover:border-slate-200/55 hover:text-white'

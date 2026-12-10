@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { ChevronDown, ChevronUp, FileUp } from 'lucide-react';
 import { computeOverviewKpis } from '@/lib/acwr';
 import { parseAndValidateBackup, serializeBackup } from '@/lib/backup';
 import {
@@ -29,16 +30,22 @@ import { DashboardGuide } from './DashboardGuide';
 import { FormatFilterPills } from './FormatFilterPills';
 import { Header } from './Header';
 import { KpiStrip } from './KpiStrip';
+import { LatestMatchCard } from './LatestMatchCard';
 import { MatchLog } from './MatchLog';
 import { PerformanceSummaryCard } from './PerformanceSummaryCard';
 import { PinUnlockModal } from './PinUnlockModal';
-import { UploadZone, type UploadNotice } from './UploadZone';
+import {
+  UploadNoticeBanner,
+  UploadZone,
+  type UploadNotice,
+} from './UploadZone';
 import { HrZoneChart } from './charts/HrZoneChart';
 import { WeeklyVolumeChart } from './charts/WeeklyVolumeChart';
 import { WorkRateScatterChart } from './charts/WorkRateScatterChart';
 
+type DashboardTab = 'overview' | 'trends' | 'matches';
+
 const LAST_SYNC_STORAGE_KEY = 'pgc_last_garmin_sync';
-const GUIDE_DISMISSED_STORAGE_KEY = 'pgc_guide_dismissed';
 const AUTO_SYNC_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
 const ONE_EIGHTY_DAYS_MS = 180 * 24 * 60 * 60 * 1000;
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
@@ -58,8 +65,11 @@ export function DashboardClient() {
     undefined as MatchRecord[] | undefined
   );
 
+  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
   const [activeFormat, setActiveFormat] = useState<FormatFilter>('all');
+  const [showAdvancedScatter, setShowAdvancedScatter] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [notice, setNotice] = useState<UploadNotice | null>(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [clearModalOpen, setClearModalOpen] = useState(false);
@@ -81,6 +91,14 @@ export function DashboardClient() {
     if (activeFormat === 'all') return allMatches;
     return allMatches.filter((m) => m.format === activeFormat);
   }, [allMatches, activeFormat]);
+
+  const latestFilteredMatch = useMemo(() => {
+    if (filteredMatches.length === 0) return null;
+    return [...filteredMatches].sort(
+      (a, b) =>
+        new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
+    )[0];
+  }, [filteredMatches]);
 
   const kpis = useMemo(() => {
     if (filteredMatches.length === 0) {
@@ -238,12 +256,6 @@ export function DashboardClient() {
     let ignore = false;
 
     async function initDashboard() {
-      const dismissed =
-        window.localStorage.getItem(GUIDE_DISMISSED_STORAGE_KEY) === '1';
-      if (!ignore && !dismissed) {
-        setGuideOpen(true);
-      }
-
       const savedSyncRaw = window.localStorage.getItem(LAST_SYNC_STORAGE_KEY);
       const savedSyncMs = savedSyncRaw ? Number(savedSyncRaw) : null;
       if (!ignore && savedSyncMs && Number.isFinite(savedSyncMs)) {
@@ -306,19 +318,11 @@ export function DashboardClient() {
   }, [runGarminSync]);
 
   const handleToggleGuide = () => {
-    setGuideOpen((prev) => {
-      const next = !prev;
-      window.localStorage.setItem(
-        GUIDE_DISMISSED_STORAGE_KEY,
-        next ? '0' : '1'
-      );
-      return next;
-    });
+    setGuideOpen((prev) => !prev);
   };
 
   const handleDismissGuide = () => {
     setGuideOpen(false);
-    window.localStorage.setItem(GUIDE_DISMISSED_STORAGE_KEY, '1');
   };
 
   const handleGarminAction = () => {
@@ -408,7 +412,7 @@ export function DashboardClient() {
         message:
           err instanceof Error
             ? err.message
-            : 'Failed to save matches to IndexedDB.',
+            : 'Failed to save matches to this browser.',
       });
     } finally {
       setIsBusy(false);
@@ -425,8 +429,8 @@ export function DashboardClient() {
         kind: added > 0 ? 'success' : 'info',
         message:
           added > 0
-            ? `Loaded ${added} sample matches (4 Tue 5-a-side, 4 Thu 8-a-side — 7 GPS + 1 indoor).`
-            : `All ${skipped} sample matches are already loaded (deduplicated).`,
+            ? `Loaded ${added} sample football matches.`
+            : `All ${skipped} sample matches are already loaded.`,
       });
     } catch (err) {
       setNotice({
@@ -457,7 +461,7 @@ export function DashboardClient() {
 
     setNotice({
       kind: 'success',
-      message: `Exported JSON backup (${allMatches.length} matches).`,
+      message: `Exported backup (${allMatches.length} matches).`,
     });
   };
 
@@ -486,10 +490,11 @@ export function DashboardClient() {
   const handleConfirmClearAll = async () => {
     await clearAllMatches();
     setActiveFormat('all');
+    setActiveTab('overview');
     setClearModalOpen(false);
     setNotice({
       kind: 'info',
-      message: 'Cleared all matches from local IndexedDB storage.',
+      message: 'Cleared all matches from this browser.',
     });
   };
 
@@ -504,31 +509,63 @@ export function DashboardClient() {
     setPendingDeleteMatch(null);
     setNotice({
       kind: 'info',
-      message: `Removed "${removedTitle}" from local storage.`,
+      message: `Removed "${removedTitle}" from this browser.`,
     });
   };
 
   const isLoading = matches === undefined;
   const lastSyncLabel = formatLastSyncTime(lastGarminSyncMs);
 
+  const handleDashboardDragOver = (e: React.DragEvent<HTMLElement>) => {
+    if (allMatches.length === 0) return;
+    if (Array.from(e.dataTransfer.types).includes('Files')) {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDraggingFile(true);
+    }
+  };
+
+  const handleDashboardDragLeave = (e: React.DragEvent<HTMLElement>) => {
+    if (e.currentTarget === e.target) {
+      setIsDraggingFile(false);
+    }
+  };
+
+  const handleDashboardDrop = (e: React.DragEvent<HTMLElement>) => {
+    if (allMatches.length === 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingFile(false);
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      void handleFilesSelected(e.dataTransfer.files);
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header
         matchCount={allMatches.length}
         garminStatus={garminStatus}
-        garminSyncing={garminSyncing}
+        garminSyncing={garminSyncing || isBusy}
         garminSyncLabel={lastSyncLabel}
         guideOpen={guideOpen}
         onToggleGuide={handleToggleGuide}
         onGarminAction={handleGarminAction}
         onGarminLock={handleGarminLock}
         onOpenAiCoach={() => setAiModalOpen(true)}
+        onUploadMatchFiles={(files) => void handleFilesSelected(files)}
+        onLoadSampleData={() => void handleLoadSampleData()}
         onExportBackup={handleExportBackup}
         onImportBackupFile={handleImportBackup}
         onRequestClearAll={() => setClearModalOpen(true)}
       />
 
-      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main
+        onDragOver={handleDashboardDragOver}
+        onDragLeave={handleDashboardDragLeave}
+        onDrop={handleDashboardDrop}
+        className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6 sm:px-6 sm:py-8"
+      >
         {isLoading ? (
           <div className="space-y-4">
             <div className="h-36 animate-pulse rounded-2xl bg-[#131c2e] border border-slate-300/20" />
@@ -541,33 +578,90 @@ export function DashboardClient() {
               ))}
             </div>
           </div>
+        ) : allMatches.length === 0 ? (
+          <UploadZone
+            compact={false}
+            isBusy={isBusy || garminSyncing}
+            notice={notice}
+            garminStatus={garminStatus}
+            onConnectGarmin={() => setPinModalOpen(true)}
+            onFilesSelected={handleFilesSelected}
+            onLoadSampleData={handleLoadSampleData}
+            onDismissNotice={() => setNotice(null)}
+          />
         ) : (
           <>
-            <UploadZone
-              compact={allMatches.length > 0}
-              isBusy={isBusy || garminSyncing}
+            {isDraggingFile && (
+              <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-sky-400/70 bg-blue-950/40 px-4 py-6 text-sm font-medium text-sky-200">
+                <FileUp className="h-4 w-4" />
+                <span>Drop .fit or .csv match files anywhere to import</span>
+              </div>
+            )}
+
+            <UploadNoticeBanner
               notice={notice}
-              onFilesSelected={handleFilesSelected}
-              onLoadSampleData={handleLoadSampleData}
-              onDismissNotice={() => setNotice(null)}
+              onDismiss={() => setNotice(null)}
             />
 
-            {allMatches.length > 0 && (
-              <>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <FormatFilterPills
-                    activeFormat={activeFormat}
-                    matches={allMatches}
-                    onChange={setActiveFormat}
-                  />
-                  <p className="text-xs text-slate-200">
-                    {lastSyncLabel && garminStatus?.connected
-                      ? `Garmin synced ${lastSyncLabel} · `
-                      : ''}
-                    Defaults: 190 HRmax · 55 RHR · Fast &gt;15 km/h
-                  </p>
-                </div>
+            {/* Primary tab navigation & format filter */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                role="tablist"
+                aria-label="Dashboard sections"
+                className="inline-flex w-fit items-center rounded-xl border border-slate-300/25 bg-[#0a101b] p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'overview'}
+                  onClick={() => setActiveTab('overview')}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+                    activeTab === 'overview'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-200 hover:text-white'
+                  }`}
+                >
+                  Overview
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'trends'}
+                  onClick={() => setActiveTab('trends')}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+                    activeTab === 'trends'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-200 hover:text-white'
+                  }`}
+                >
+                  Trends
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'matches'}
+                  onClick={() => setActiveTab('matches')}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+                    activeTab === 'matches'
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'text-slate-200 hover:text-white'
+                  }`}
+                >
+                  Matches ({filteredMatches.length})
+                </button>
+              </div>
 
+              <FormatFilterPills
+                activeFormat={activeFormat}
+                matches={allMatches}
+                onChange={setActiveFormat}
+              />
+            </div>
+
+            <DashboardGuide open={guideOpen} onClose={handleDismissGuide} />
+
+            {activeTab === 'overview' && (
+              <div className="space-y-5">
                 {performanceSummary && (
                   <PerformanceSummaryCard
                     summary={performanceSummary}
@@ -576,23 +670,62 @@ export function DashboardClient() {
                   />
                 )}
 
-                <DashboardGuide open={guideOpen} onClose={handleDismissGuide} />
+                {latestFilteredMatch && (
+                  <LatestMatchCard match={latestFilteredMatch} />
+                )}
 
                 <KpiStrip kpis={kpis} />
 
+                <MatchLog
+                  title="Recent Matches"
+                  matches={filteredMatches}
+                  limit={5}
+                  totalCount={filteredMatches.length}
+                  onViewAll={() => setActiveTab('matches')}
+                  onFormatChange={handleFormatChange}
+                  onRequestDelete={setPendingDeleteMatch}
+                />
+              </div>
+            )}
+
+            {activeTab === 'trends' && (
+              <div className="space-y-5">
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <WeeklyVolumeChart matches={filteredMatches} />
                   <HrZoneChart matches={filteredMatches} />
                 </div>
 
-                <WorkRateScatterChart matches={filteredMatches} />
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedScatter((prev) => !prev)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-300/30 bg-[#131c2e] px-3.5 py-2 text-xs font-medium text-slate-100 transition-colors hover:border-sky-400/50 hover:text-white"
+                  >
+                    {showAdvancedScatter ? (
+                      <ChevronUp className="h-3.5 w-3.5 text-sky-300" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 text-sky-300" />
+                    )}
+                    <span>
+                      {showAdvancedScatter
+                        ? 'Hide Pace vs Heart Rate scatter chart'
+                        : 'Show Pace vs Heart Rate scatter chart'}
+                    </span>
+                  </button>
 
-                <MatchLog
-                  matches={filteredMatches}
-                  onFormatChange={handleFormatChange}
-                  onRequestDelete={setPendingDeleteMatch}
-                />
-              </>
+                  {showAdvancedScatter && (
+                    <WorkRateScatterChart matches={filteredMatches} />
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'matches' && (
+              <MatchLog
+                matches={filteredMatches}
+                onFormatChange={handleFormatChange}
+                onRequestDelete={setPendingDeleteMatch}
+              />
             )}
           </>
         )}
@@ -615,7 +748,7 @@ export function DashboardClient() {
       <ConfirmModal
         open={clearModalOpen}
         title="Clear all stored matches?"
-        description={`This will permanently remove all ${allMatches.length} matches and post-match check-ins from your browser's IndexedDB. Export a JSON backup first if you want to keep a copy.`}
+        description={`This will permanently remove all ${allMatches.length} matches and post-match check-ins from this browser. Export a JSON backup first if you want to keep a copy.`}
         confirmLabel="Clear All Data"
         onCancel={() => setClearModalOpen(false)}
         onConfirm={handleConfirmClearAll}
@@ -624,7 +757,7 @@ export function DashboardClient() {
       <ConfirmModal
         open={pendingDeleteMatch !== null}
         title={`Remove "${pendingDeleteMatch?.title ?? 'match'}"?`}
-        description="This removes this session and its check-in notes from your browser's local IndexedDB storage."
+        description="This removes this session and its check-in notes from this browser."
         confirmLabel="Remove Match"
         onCancel={() => setPendingDeleteMatch(null)}
         onConfirm={handleConfirmDeleteSingle}

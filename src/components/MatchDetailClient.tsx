@@ -90,10 +90,10 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold text-white">
-            Post-Match Check-In
+            How Did You Feel?
           </h2>
           <p className="text-xs text-slate-200">
-            Saved locally to IndexedDB and exported into your 4-week AI Coach brief
+            Saved privately on this device and included in your AI Coach summary
           </p>
         </div>
         {initialCheckIn.updatedAt && (
@@ -111,7 +111,7 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
       <div>
         <div className="mb-2 flex items-center justify-between">
           <label className="text-xs font-medium uppercase tracking-wider text-slate-200">
-            Session RPE (1–10)
+            How hard did it feel? (1–10)
           </label>
           <span className="text-xs font-medium text-sky-300 telemetry-num">
             {rpe != null ? `${rpe}/10 · ${RPE_LABELS[rpe]}` : 'Not rated'}
@@ -200,7 +200,7 @@ function CheckInForm({ matchId, initialCheckIn }: CheckInFormProps) {
         {savedNotice && (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-300">
             <Check className="h-3.5 w-3.5" />
-            Saved to IndexedDB
+            Saved
           </span>
         )}
         <button
@@ -390,11 +390,11 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
 
                 <div className="surface-well rounded-xl p-3.5">
                   <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-200">
-                    <span>Sprints &amp; HI</span>
+                    <span>Fast Running</span>
                     <Zap className="h-3.5 w-3.5 text-amber-300" />
                   </div>
                   <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-white">
-                    {match.hasGps ? `${match.sprintBursts} bursts` : '—'}
+                    {match.hasGps ? `${match.sprintBursts} sprints` : '—'}
                   </p>
                   <p className="mt-0.5 text-[11px] text-slate-200 telemetry-num">
                     {match.distanceM > 0
@@ -419,7 +419,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
 
                 <div className="surface-well rounded-xl p-3.5 col-span-2 sm:col-span-1">
                   <div className="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-200">
-                    <span>Banister TRIMP</span>
+                    <span>Effort Score</span>
                   </div>
                   <p className="mt-1.5 telemetry-num font-mono text-xl font-semibold text-sky-300">
                     {match.trimp}
@@ -432,13 +432,13 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                   <p className="mt-0.5 text-[11px] text-slate-200">
                     {match.trimpEstimated
                       ? 'Estimated without HR'
-                      : 'HR × Duration load'}
+                      : 'Heart rate × duration (TRIMP)'}
                   </p>
                 </div>
               </div>
             </section>
 
-            {/* Relative Pitch Canvas (or automatic Indoor / No-GPS Notice) */}
+            {/* Where You Ran (or automatic Indoor / No-GPS Notice) */}
             <PitchCanvas
               hasGps={match.hasGps}
               gpsTrack={match.gpsTrack}
@@ -452,7 +452,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
               <section className="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
                 <div>
                   <h2 className="text-base font-semibold text-white">
-                    Heart Rate Zone Splits
+                    Heart Rate Effort
                   </h2>
                   <p className="text-xs text-slate-200 telemetry-num">
                     Based on {match.effectiveMaxHr} bpm Max HR ceiling
@@ -500,10 +500,10 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
               <section className="surface-card rounded-2xl p-4 sm:p-6 space-y-4">
                 <div>
                   <h2 className="text-base font-semibold text-white">
-                    Speed Zone Splits
+                    Running Speed Breakdown
                   </h2>
                   <p className="text-xs text-slate-200 telemetry-num">
-                    Distance share across velocity thresholds (&gt;38 km/h spikes filtered)
+                    Distance covered walking, jogging, running, and sprinting
                   </p>
                 </div>
 
@@ -560,7 +560,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
       <ConfirmModal
         open={deleteModalOpen}
         title="Delete this match?"
-        description="This match and its post-match check-in will be removed from IndexedDB."
+        description="This match and its post-match notes will be removed from this browser."
         confirmLabel="Delete Match"
         onCancel={() => setDeleteModalOpen(false)}
         onConfirm={handleDelete}

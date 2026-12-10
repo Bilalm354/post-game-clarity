@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight, MapPinOff, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronRight, MapPinOff, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { MATCH_FORMATS } from '@/lib/constants';
 import type { MatchFormat, MatchRecord } from '@/lib/types';
 
@@ -9,6 +10,10 @@ interface MatchLogProps {
   matches: MatchRecord[];
   onFormatChange: (id: string, format: MatchFormat) => void;
   onRequestDelete?: (match: MatchRecord) => void;
+  limit?: number;
+  title?: string;
+  onViewAll?: () => void;
+  totalCount?: number;
 }
 
 function formatDuration(seconds: number): string {
@@ -31,27 +36,56 @@ export function MatchLog({
   matches,
   onFormatChange,
   onRequestDelete,
+  limit,
+  title = 'Match Log',
+  onViewAll,
+  totalCount,
 }: MatchLogProps) {
+  const [showExtraStats, setShowExtraStats] = useState(false);
+
   const sorted = [...matches].sort(
     (a, b) =>
       new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
   );
 
+  const isPreview = limit != null;
+  const visibleMatches = isPreview ? sorted.slice(0, limit) : sorted;
+  const displayExtra = !isPreview && showExtraStats;
+
   return (
-    <section aria-label="Match log" className="surface-card rounded-2xl overflow-hidden">
+    <section aria-label={title} className="surface-card rounded-2xl overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/20 px-4 py-4 sm:px-6">
         <div>
-          <h2 className="text-base font-semibold text-white">Match Log</h2>
+          <h2 className="text-base font-semibold text-white">{title}</h2>
           <p className="text-xs text-slate-200">
-            Format is auto-detected from title &amp; GPS pitch size — change via dropdown anytime · Tap a match for pitch map &amp; check-in
+            {isPreview
+              ? 'Your newest sessions — tap any match for pitch map & notes'
+              : 'Change format anytime via dropdown · Tap any match for pitch map & notes'}
           </p>
         </div>
-        <span className="telemetry-num rounded-full border border-slate-300/30 bg-[#0a101b] px-3 py-1 font-mono text-xs font-medium text-slate-100">
-          {sorted.length} {sorted.length === 1 ? 'match' : 'matches'}
-        </span>
+
+        <div className="flex items-center gap-2">
+          {!isPreview && sorted.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowExtraStats((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                showExtraStats
+                  ? 'border-sky-400/55 bg-sky-500/20 text-white'
+                  : 'border-slate-300/30 bg-[#0a101b] text-slate-100 hover:border-sky-400/50 hover:text-white'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-sky-300" />
+              <span>{showExtraStats ? 'Hide extra stats' : 'Show extra stats'}</span>
+            </button>
+          )}
+          <span className="telemetry-num rounded-full border border-slate-300/30 bg-[#0a101b] px-3 py-1 font-mono text-xs font-medium text-slate-100">
+            {sorted.length} {sorted.length === 1 ? 'match' : 'matches'}
+          </span>
+        </div>
       </div>
 
-      {sorted.length === 0 ? (
+      {visibleMatches.length === 0 ? (
         <div className="px-6 py-12 text-center text-sm text-slate-200">
           No matches match the current format filter.
         </div>
@@ -59,7 +93,7 @@ export function MatchLog({
         <>
           {/* Mobile card list (< md) */}
           <div className="divide-y divide-slate-300/20 md:hidden">
-            {sorted.map((m) => (
+            {visibleMatches.map((m) => (
               <div key={m.id} className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -70,7 +104,7 @@ export function MatchLog({
                       {!m.hasGps && (
                         <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
                           <MapPinOff className="h-2.5 w-2.5" />
-                          Indoor / No GPS
+                          Indoor
                         </span>
                       )}
                     </div>
@@ -109,7 +143,7 @@ export function MatchLog({
                 <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-300/20 bg-[#0a101b] p-2.5 text-xs telemetry-num font-mono">
                   <div>
                     <span className="block font-sans text-[10px] text-slate-200">
-                      Duration
+                      Time
                     </span>
                     <span className="font-semibold text-white">
                       {formatDuration(m.durationSec)}
@@ -127,46 +161,51 @@ export function MatchLog({
                   </div>
                   <div>
                     <span className="block font-sans text-[10px] text-slate-200">
-                      TRIMP
+                      Avg HR
                     </span>
-                    <span className="font-semibold text-sky-300">
-                      {m.trimp}
-                      {m.trimpEstimated ? ' est.' : ''}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block font-sans text-[10px] text-slate-200">
-                      Work Rate
-                    </span>
-                    <span className="text-slate-100">
-                      {m.workRateMPerMin > 0
-                        ? `${m.workRateMPerMin.toFixed(0)} m/m`
-                        : '—'}
+                    <span className="font-semibold text-white">
+                      {m.avgHr != null ? `${m.avgHr} bpm` : '—'}
                     </span>
                   </div>
-                  <div>
-                    <span className="block font-sans text-[10px] text-slate-200">
-                      Avg / Peak HR
-                    </span>
-                    <span className="text-slate-100">
-                      {m.avgHr ?? '—'} / {m.peakHr ?? '—'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block font-sans text-[10px] text-slate-200">
-                      Sprints
-                    </span>
-                    <span className="text-slate-100">
-                      {m.hasGps ? `${m.sprintBursts} bursts` : '—'}
-                    </span>
-                  </div>
+
+                  {displayExtra && (
+                    <>
+                      <div>
+                        <span className="block font-sans text-[10px] text-slate-200">
+                          Fast Running
+                        </span>
+                        <span className="text-slate-100">
+                          {m.hasGps ? `${Math.round(m.highIntensityDistanceM)}m · ${m.sprintBursts}` : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block font-sans text-[10px] text-slate-200">
+                          Pace
+                        </span>
+                        <span className="text-slate-100">
+                          {m.workRateMPerMin > 0
+                            ? `${m.workRateMPerMin.toFixed(0)} m/m`
+                            : '—'}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="block font-sans text-[10px] text-slate-200">
+                          Effort (TRIMP)
+                        </span>
+                        <span className="font-semibold text-sky-300">
+                          {m.trimp}
+                          {m.trimpEstimated ? ' est.' : ''}
+                        </span>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-[11px] text-slate-200 telemetry-num">
                     {m.checkIn.rpe != null && (
                       <span className="rounded-md border border-slate-300/25 bg-slate-800 px-2 py-0.5 text-white">
-                        RPE {m.checkIn.rpe}/10
+                        Felt {m.checkIn.rpe}/10
                       </span>
                     )}
                     {m.checkIn.legFreshness != null && (
@@ -192,7 +231,7 @@ export function MatchLog({
                       href={`/matches/${encodeURIComponent(m.id)}`}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200"
                     >
-                      <span>Inspect</span>
+                      <span>Open</span>
                       <ChevronRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
@@ -206,20 +245,24 @@ export function MatchLog({
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-300/25 bg-[#0a101b] text-[11px] font-semibold uppercase tracking-wider text-slate-200">
-                  <th className="px-5 py-3">Match</th>
+                  <th className="px-5 py-3">Match &amp; Date</th>
                   <th className="px-4 py-3">Format</th>
-                  <th className="px-4 py-3 text-right">Duration</th>
+                  <th className="px-4 py-3 text-right">Time</th>
                   <th className="px-4 py-3 text-right">Distance</th>
-                  <th className="px-4 py-3 text-right">&gt;15 km/h / Sprints</th>
-                  <th className="px-4 py-3 text-right">Work Rate</th>
-                  <th className="px-4 py-3 text-right">Avg / Peak HR</th>
-                  <th className="px-4 py-3 text-right">TRIMP</th>
-                  <th className="px-4 py-3">Check-In</th>
-                  <th className="px-4 py-3 text-right">Detail</th>
+                  <th className="px-4 py-3 text-right">Avg HR</th>
+                  {displayExtra && (
+                    <>
+                      <th className="px-4 py-3 text-right">Fast Running</th>
+                      <th className="px-4 py-3 text-right">Pace</th>
+                      <th className="px-4 py-3 text-right">Effort (TRIMP)</th>
+                      <th className="px-4 py-3">Check-In</th>
+                    </>
+                  )}
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-300/20">
-                {sorted.map((m) => (
+                {visibleMatches.map((m) => (
                   <tr
                     key={m.id}
                     className="transition-colors hover:bg-slate-800/50"
@@ -278,49 +321,55 @@ export function MatchLog({
                         : '—'}
                     </td>
 
-                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-slate-100">
-                      {m.distanceM > 0
-                        ? `${(m.highIntensityDistanceM / 1000).toFixed(2)} km · ${m.sprintBursts}`
-                        : '—'}
-                    </td>
-
                     <td className="px-4 py-3.5 text-right telemetry-num font-mono text-white">
-                      {m.workRateMPerMin > 0
-                        ? `${m.workRateMPerMin.toFixed(1)} m/min`
-                        : '—'}
+                      {m.avgHr != null ? `${m.avgHr} bpm` : '—'}
                     </td>
 
-                    <td className="px-4 py-3.5 text-right telemetry-num font-mono text-white">
-                      {m.avgHr ?? '—'} / {m.peakHr ?? '—'}
-                    </td>
+                    {displayExtra && (
+                      <>
+                        <td className="px-4 py-3.5 text-right telemetry-num font-mono text-slate-100">
+                          {m.distanceM > 0
+                            ? `${(m.highIntensityDistanceM / 1000).toFixed(2)} km · ${m.sprintBursts} ${
+                                m.sprintBursts === 1 ? 'sprint' : 'sprints'
+                              }`
+                            : '—'}
+                        </td>
 
-                    <td className="px-4 py-3.5 text-right telemetry-num font-mono">
-                      <span className="font-semibold text-sky-300">
-                        {m.trimp}
-                      </span>
-                      {m.trimpEstimated && (
-                        <span className="ml-1 rounded bg-slate-800 px-1 py-0.5 text-[10px] text-slate-200">
-                          est
-                        </span>
-                      )}
-                    </td>
+                        <td className="px-4 py-3.5 text-right telemetry-num font-mono text-white">
+                          {m.workRateMPerMin > 0
+                            ? `${m.workRateMPerMin.toFixed(1)} m/min`
+                            : '—'}
+                        </td>
 
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-1.5 text-[11px] telemetry-num">
-                        {m.checkIn.rpe != null ? (
-                          <span className="rounded border border-slate-300/25 bg-slate-800 px-1.5 py-0.5 text-white">
-                            RPE {m.checkIn.rpe}
+                        <td className="px-4 py-3.5 text-right telemetry-num font-mono">
+                          <span className="font-semibold text-sky-300">
+                            {m.trimp}
                           </span>
-                        ) : (
-                          <span className="text-slate-300">—</span>
-                        )}
-                        {m.checkIn.legFreshness != null && (
-                          <span className="rounded border border-slate-300/25 bg-slate-800 px-1.5 py-0.5 text-slate-100">
-                            Legs {m.checkIn.legFreshness}/5
-                          </span>
-                        )}
-                      </div>
-                    </td>
+                          {m.trimpEstimated && (
+                            <span className="ml-1 rounded bg-slate-800 px-1 py-0.5 text-[10px] text-slate-200">
+                              est
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-1.5 text-[11px] telemetry-num">
+                            {m.checkIn.rpe != null ? (
+                              <span className="rounded border border-slate-300/25 bg-slate-800 px-1.5 py-0.5 text-white">
+                                Felt {m.checkIn.rpe}
+                              </span>
+                            ) : (
+                              <span className="text-slate-300">—</span>
+                            )}
+                            {m.checkIn.legFreshness != null && (
+                              <span className="rounded border border-slate-300/25 bg-slate-800 px-1.5 py-0.5 text-slate-100">
+                                Legs {m.checkIn.legFreshness}/5
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      </>
+                    )}
 
                     <td className="px-4 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
@@ -349,6 +398,19 @@ export function MatchLog({
               </tbody>
             </table>
           </div>
+
+          {isPreview && onViewAll && sorted.length > limit && (
+            <div className="border-t border-slate-300/20 px-4 py-3 text-center sm:px-6">
+              <button
+                type="button"
+                onClick={onViewAll}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 transition-colors hover:text-sky-200"
+              >
+                <span>View all {totalCount ?? sorted.length} matches</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </>
       )}
     </section>

@@ -114,10 +114,10 @@ export function HrZoneChart({ matches }: HrZoneChartProps) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm sm:text-base font-semibold text-white">
-            Heart Rate Zone Distribution (100%)
+            Heart Rate Effort per Match
           </h2>
           <p className="text-xs text-slate-200">
-            Easy recovery (Z1–Z2) vs tempo (Z3) vs hard/redline effort (Z4–Z5)
+            Easy (Z1–Z2) vs steady (Z3) vs hard effort (Z4–Z5) in each match
             {missingHrCount > 0 ? ` · ${missingHrCount} no-HR hidden` : ''}
           </p>
         </div>
@@ -146,7 +146,7 @@ export function HrZoneChart({ matches }: HrZoneChartProps) {
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <BarChart
               data={data}
-              margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+              margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
             >
               <CartesianGrid
                 strokeDasharray="3 3"
@@ -161,6 +161,7 @@ export function HrZoneChart({ matches }: HrZoneChartProps) {
                 axisLine={false}
               />
               <YAxis
+                width={44}
                 domain={[0, 100]}
                 stroke="#cbd5e1"
                 fontSize={11}

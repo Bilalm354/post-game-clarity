@@ -113,10 +113,10 @@ export function WorkRateScatterChart({ matches }: WorkRateScatterChartProps) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm sm:text-base font-semibold text-white">
-            Work Rate vs Heart Rate Efficiency
+            Pace vs Heart Rate (Fitness View)
           </h2>
           <p className="text-xs text-slate-200">
-            Further right = faster pace (m/min) · Lower down at the same pace = better fitness · Tap any dot to open match
+            Further right = faster pace · Lower down at the same pace = fitter · Tap any dot to open match
           </p>
         </div>
 
@@ -142,7 +142,7 @@ export function WorkRateScatterChart({ matches }: WorkRateScatterChartProps) {
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <ScatterChart margin={{ top: 12, right: 16, left: -12, bottom: 4 }}>
+            <ScatterChart margin={{ top: 12, right: 16, left: 8, bottom: 4 }}>
               <CartesianGrid
                 strokeDasharray="3 3"
                 stroke="rgba(203, 213, 225, 0.2)"
@@ -163,6 +163,7 @@ export function WorkRateScatterChart({ matches }: WorkRateScatterChartProps) {
                 dataKey="avgHr"
                 name="Avg HR"
                 unit=" bpm"
+                width={64}
                 stroke="#cbd5e1"
                 fontSize={11}
                 tickLine={false}

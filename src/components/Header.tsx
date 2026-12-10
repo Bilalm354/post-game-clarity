@@ -1,11 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  Database,
   Download,
+  FileUp,
   HelpCircle,
   Lock,
+  MoreHorizontal,
   RefreshCw,
   Sparkles,
   Trash2,
@@ -24,6 +27,8 @@ interface HeaderProps {
   onGarminAction?: () => void;
   onGarminLock?: () => void;
   onOpenAiCoach?: () => void;
+  onUploadMatchFiles?: (files: FileList) => void;
+  onLoadSampleData?: () => void;
   onExportBackup?: () => void;
   onImportBackupFile?: (file: File) => void;
   onRequestClearAll?: () => void;
@@ -40,11 +45,38 @@ export function Header({
   onGarminAction,
   onGarminLock,
   onOpenAiCoach,
+  onUploadMatchFiles,
+  onLoadSampleData,
   onExportBackup,
   onImportBackupFile,
   onRequestClearAll,
 }: HeaderProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const matchUploadInputRef = useRef<HTMLInputElement | null>(null);
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
 
   const brandContent = (
     <div className="flex items-center gap-3 min-w-0">
@@ -105,7 +137,7 @@ export function Header({
           </h1>
         )}
         <p className="truncate text-xs text-slate-200">
-          Football Telemetry &amp; Workload
+          Your Football Match Tracker
         </p>
       </div>
     </div>
@@ -128,100 +160,197 @@ export function Header({
         )}
 
         {!isDetailPage && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             {garminStatus !== undefined && garminStatus !== null && (
-              <div className="inline-flex items-center">
-                <button
-                  type="button"
-                  onClick={onGarminAction}
-                  disabled={garminSyncing}
-                  title={
-                    isConnected
-                      ? garminSyncLabel
-                        ? `Last synced ${garminSyncLabel}`
-                        : 'Sync new football activities from Garmin Connect'
-                      : 'Connect Garmin Personal API'
-                  }
-                  className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-colors disabled:opacity-60 ${
-                    isConnected
-                      ? 'rounded-l-lg border-emerald-400/50 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30'
-                      : 'rounded-lg border-sky-400/50 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30'
-                  }`}
-                >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${
-                      isConnected ? 'text-emerald-300' : 'text-sky-300'
-                    } ${garminSyncing ? 'animate-spin' : ''}`}
-                  />
-                  <span>
-                    {garminSyncing
-                      ? 'Syncing...'
-                      : isConnected
-                      ? 'Sync Garmin'
-                      : 'Connect Garmin'}
-                  </span>
-                </button>
-                {isConnected && onGarminLock && (
-                  <button
-                    type="button"
-                    onClick={onGarminLock}
-                    title="Disconnect Garmin key from this browser"
-                    aria-label="Disconnect Garmin key"
-                    className="inline-flex items-center rounded-r-lg border border-l-0 border-emerald-400/50 bg-emerald-500/20 px-2 py-1.5 text-xs sm:text-sm text-emerald-200 transition-colors hover:bg-emerald-500/30"
-                  >
-                    <Lock className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {matchCount > 0 && onToggleGuide && (
               <button
                 type="button"
-                onClick={onToggleGuide}
-                aria-pressed={guideOpen}
-                title="How to read the dashboard"
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
-                  guideOpen
-                    ? 'border-sky-400/60 bg-sky-500/25 text-white'
-                    : 'border-slate-300/30 bg-[#131c2e] text-slate-100 hover:border-slate-200/50 hover:text-white'
+                onClick={onGarminAction}
+                disabled={garminSyncing}
+                title={
+                  isConnected
+                    ? garminSyncLabel
+                      ? `Last synced ${garminSyncLabel}`
+                      : 'Sync new football activities from Garmin Connect'
+                    : 'Connect Garmin Personal API'
+                }
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors disabled:opacity-60 ${
+                  isConnected
+                    ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30'
+                    : 'border-sky-400/50 bg-sky-500/20 text-sky-100 hover:bg-sky-500/30'
                 }`}
               >
-                <HelpCircle className="h-3.5 w-3.5 text-sky-300" />
-                <span>Guide</span>
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    isConnected ? 'text-emerald-300' : 'text-sky-300'
+                  } ${garminSyncing ? 'animate-spin' : ''}`}
+                />
+                <span>
+                  {garminSyncing
+                    ? 'Syncing...'
+                    : isConnected
+                    ? 'Sync Garmin'
+                    : 'Connect Garmin'}
+                </span>
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={onOpenAiCoach}
-              disabled={matchCount === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>AI Coach</span>
-            </button>
+            {matchCount > 0 && onOpenAiCoach && (
+              <button
+                type="button"
+                onClick={onOpenAiCoach}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs sm:text-sm font-medium text-white transition-colors hover:bg-blue-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>AI Coach</span>
+              </button>
+            )}
 
-            <button
-              type="button"
-              onClick={onExportBackup}
-              disabled={matchCount === 0}
-              title="Export JSON Backup"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/30 bg-[#131c2e] px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-100 transition-colors hover:border-slate-200/50 hover:bg-slate-800/80 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <Download className="h-3.5 w-3.5 text-slate-200" />
-              <span>Backup</span>
-            </button>
+            {/* More dropdown */}
+            <div ref={menuRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-colors ${
+                  menuOpen
+                    ? 'border-sky-400/60 bg-[#131c2e] text-white'
+                    : 'border-slate-300/30 bg-[#131c2e] text-slate-100 hover:border-slate-200/50 hover:text-white'
+                }`}
+              >
+                <MoreHorizontal className="h-4 w-4 text-slate-200" />
+                <span>More</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => restoreInputRef.current?.click()}
-              title="Restore JSON Backup"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300/30 bg-[#131c2e] px-2.5 py-1.5 text-xs sm:text-sm font-medium text-slate-100 transition-colors hover:border-slate-200/50 hover:bg-slate-800/80"
-            >
-              <Upload className="h-3.5 w-3.5 text-slate-200" />
-              <span>Restore</span>
-            </button>
+              {menuOpen && (
+                <div
+                  role="menu"
+                  aria-label="More actions"
+                  className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-300/30 bg-[#0d1422] py-1.5 shadow-2xl"
+                >
+                  {onUploadMatchFiles && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        matchUploadInputRef.current?.click();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-100 transition-colors hover:bg-slate-800/80 hover:text-white"
+                    >
+                      <FileUp className="h-3.5 w-3.5 text-sky-300" />
+                      <span>Upload .FIT / .CSV</span>
+                    </button>
+                  )}
+
+                  {matchCount > 0 && onToggleGuide && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onToggleGuide();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-100 transition-colors hover:bg-slate-800/80 hover:text-white"
+                    >
+                      <HelpCircle className="h-3.5 w-3.5 text-sky-300" />
+                      <span>{guideOpen ? 'Hide help guide' : 'How this works'}</span>
+                    </button>
+                  )}
+
+                  {onLoadSampleData && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onLoadSampleData();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-100 transition-colors hover:bg-slate-800/80 hover:text-white"
+                    >
+                      <Database className="h-3.5 w-3.5 text-sky-300" />
+                      <span>Load sample matches</span>
+                    </button>
+                  )}
+
+                  <div className="my-1.5 border-t border-slate-300/20" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={matchCount === 0}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onExportBackup?.();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-100 transition-colors hover:bg-slate-800/80 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Download className="h-3.5 w-3.5 text-slate-200" />
+                    <span>Export backup</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      restoreInputRef.current?.click();
+                    }}
+                    className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-100 transition-colors hover:bg-slate-800/80 hover:text-white"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-slate-200" />
+                    <span>Restore backup</span>
+                  </button>
+
+                  {isConnected && onGarminLock && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onGarminLock();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-100 transition-colors hover:bg-slate-800/80 hover:text-white"
+                    >
+                      <Lock className="h-3.5 w-3.5 text-slate-200" />
+                      <span>Disconnect Garmin</span>
+                    </button>
+                  )}
+
+                  {matchCount > 0 && onRequestClearAll && (
+                    <>
+                      <div className="my-1.5 border-t border-slate-300/20" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onRequestClearAll();
+                        }}
+                        className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-red-300 transition-colors hover:bg-red-500/15 hover:text-red-200"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Clear all data</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <input
+              ref={matchUploadInputRef}
+              type="file"
+              accept=".fit,.csv,text/csv,application/octet-stream"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0 && onUploadMatchFiles) {
+                  onUploadMatchFiles(e.target.files);
+                }
+                e.currentTarget.value = '';
+              }}
+            />
 
             <input
               ref={restoreInputRef}
@@ -236,17 +365,6 @@ export function Header({
                 e.currentTarget.value = '';
               }}
             />
-
-            <button
-              type="button"
-              onClick={onRequestClearAll}
-              disabled={matchCount === 0}
-              title="Clear All Matches"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/40 bg-red-500/20 px-2.5 py-1.5 text-xs sm:text-sm font-medium text-red-200 transition-colors hover:border-red-400/60 hover:bg-red-500/30 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Clear</span>
-            </button>
           </div>
         )}
       </div>
