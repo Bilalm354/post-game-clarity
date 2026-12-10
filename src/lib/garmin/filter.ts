@@ -34,6 +34,13 @@ const FOOTBALL_TYPE_KEYS = new Set([
 const FOOTBALL_TITLE_REGEX =
   /\b(football|soccer|futsal|5\s*-?\s*a\s*-?\s*side|5v5|6\s*-?\s*a\s*-?\s*side|6v6|7\s*-?\s*a\s*-?\s*side|7v7|8\s*-?\s*a\s*-?\s*side|8v8|9\s*-?\s*a\s*-?\s*side|9v9|11\s*-?\s*a\s*-?\s*side|11v11)\b/i;
 
+export const NON_MATCH_DRILL_REGEX =
+  /\b(skills?|drills?|warm\s*-?\s*up|cool\s*-?\s*down|stretch(ing)?|mobility|recovery|gym|strength|juggling|conditioning|training)\b/i;
+
+export function isNonMatchDrillTitle(title: string): boolean {
+  return NON_MATCH_DRILL_REGEX.test(title.trim());
+}
+
 export function getGarminActivityTypeKey(
   activity: GarminActivitySummary
 ): string {
@@ -86,23 +93,39 @@ export function parseGarminStartTime(
 
 /**
  * Matches Garmin football/soccer sport types PLUS title keyword fallback
- * (e.g., indoor matches logged under Cardio/Other with titles like "Tuesday 5v5").
+ * (e.g., indoor matches logged under Cardio/Other with titles like "Tuesday 5v5"),
+ * while filtering out non-match drills like "Football Skills".
  */
 export function isFootballActivity(activity: GarminActivitySummary): boolean {
   const typeKey = getGarminActivityTypeKey(activity);
   const title = (activity.activityName ?? '').trim();
+  const durationSec =
+    activity.duration ?? activity.elapsedDuration ?? activity.movingDuration ?? null;
 
-  if (FOOTBALL_TITLE_REGEX.test(title)) {
-    return true;
-  }
-
-  if (!typeKey || typeKey === 'american_football') {
+  if (typeKey === 'american_football') {
     return false;
   }
 
-  if (FOOTBALL_TYPE_KEYS.has(typeKey)) {
+  const isSoccerSportType =
+    Boolean(typeKey) &&
+    (FOOTBALL_TYPE_KEYS.has(typeKey) ||
+      typeKey.includes('soccer') ||
+      typeKey.includes('futsal'));
+
+  if (isSoccerSportType) {
+    if (durationSec != null && durationSec < 600 && isNonMatchDrillTitle(title)) {
+      return false;
+    }
     return true;
   }
 
-  return typeKey.includes('soccer') || typeKey.includes('futsal');
+  if (isNonMatchDrillTitle(title)) {
+    return false;
+  }
+
+  if (durationSec != null && durationSec < 900) {
+    return false;
+  }
+
+  return FOOTBALL_TITLE_REGEX.test(title);
 }

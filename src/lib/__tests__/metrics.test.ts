@@ -3,9 +3,11 @@ import {
   calculateBanisterTrimp,
   computeHrZonesFromSamples,
   detectSprintBurstsAndSpeedMetrics,
+  estimatePitchFootprint,
   getEffectiveMaxHr,
+  inferMatchFormat,
 } from '../metrics';
-import type { TelemetrySample } from '../types';
+import type { GpsPoint, TelemetrySample } from '../types';
 
 describe('getEffectiveMaxHr', () => {
   it('defaults to 190 bpm when observed peak HR is missing or <= 190', () => {
@@ -131,5 +133,119 @@ describe('computeHrZonesFromSamples', () => {
     expect(res.hrZones.z3).toBe(20);
     expect(res.hrZones.z4).toBe(20);
     expect(res.hrZones.z5).toBe(20);
+  });
+});
+
+function buildRotatedPitchGps(opts: {
+  lengthM: number;
+  widthM: number;
+  angleRad?: number;
+  includeWalkOff?: boolean;
+}): GpsPoint[] {
+  const lat0 = 52.976;
+  const lon0 = -0.025;
+  const cosLat = Math.cos((lat0 * Math.PI) / 180);
+  const angle = opts.angleRad ?? 0.45;
+  const cosA = Math.cos(angle);
+  const sinA = Math.sin(angle);
+  const halfL = opts.lengthM / 2;
+  const halfW = opts.widthM / 2;
+
+  const pts: GpsPoint[] = [];
+  const total = 80;
+  for (let i = 0; i < total; i += 1) {
+    const t = i / (total - 1);
+    const u = Math.sin(t * Math.PI * 10) * halfL;
+    const v = Math.cos(t * Math.PI * 6) * halfW;
+    const x = u * cosA - v * sinA;
+    const y = u * sinA + v * cosA;
+    pts.push({
+      lat: lat0 + y / 111_320,
+      lon: lon0 + x / (111_320 * cosLat),
+      speedKmh: 8.5,
+    });
+  }
+
+  if (opts.includeWalkOff) {
+    for (let j = 0; j < 4; j += 1) {
+      pts.push({
+        lat: lat0 + (220 + j * 15) / 111_320,
+        lon: lon0 + 140 / (111_320 * cosLat),
+        speedKmh: 3.1,
+      });
+    }
+  }
+
+  return pts;
+}
+
+describe('estimatePitchFootprint & GPS-aware inferMatchFormat', () => {
+  it('measures rotated 5-a-side pitch while ignoring car-park walk-off outliers', () => {
+    const track = buildRotatedPitchGps({
+      lengthM: 34,
+      widthM: 24,
+      angleRad: 0.62,
+      includeWalkOff: true,
+    });
+    const fp = estimatePitchFootprint(track);
+    expect(fp).not.toBeNull();
+    expect(fp!.lengthM).toBeGreaterThanOrEqual(30);
+    expect(fp!.lengthM).toBeLessThanOrEqual(38);
+    expect(fp!.widthM).toBeGreaterThanOrEqual(20);
+    expect(fp!.widthM).toBeLessThanOrEqual(28);
+
+    // Even a 93-minute session on a 34x24m pitch stays 5-a-side instead of 11-a-side
+    expect(
+      inferMatchFormat({
+        title: 'Leicester Soccer/Football',
+        durationSec: 93 * 60,
+        distanceM: 5570,
+        pitchFootprint: fp,
+      })
+    ).toBe('5-a-side');
+  });
+
+  it('distinguishes 8-a-side and 11-a-side from GPS footprint and preserves keyword/indoor rules', () => {
+    const fp8 = estimatePitchFootprint(
+      buildRotatedPitchGps({ lengthM: 60, widthM: 36 })
+    );
+    expect(
+      inferMatchFormat({
+        title: 'Boston Soccer/Football',
+        durationSec: 71 * 60,
+        distanceM: 6010,
+        pitchFootprint: fp8,
+      })
+    ).toBe('8-a-side');
+
+    const fp11 = estimatePitchFootprint(
+      buildRotatedPitchGps({ lengthM: 96, widthM: 62 })
+    );
+    expect(
+      inferMatchFormat({
+        title: 'Sunday League',
+        durationSec: 85 * 60,
+        distanceM: 9200,
+        pitchFootprint: fp11,
+      })
+    ).toBe('11-a-side');
+
+    expect(
+      inferMatchFormat({
+        title: 'Tuesday 11v11 Cup',
+        durationSec: 45 * 60,
+        distanceM: 3500,
+        pitchFootprint: { lengthM: 35, widthM: 24, areaM2: 840 },
+      })
+    ).toBe('11-a-side');
+
+    expect(
+      inferMatchFormat({
+        title: 'Indoor Session',
+        durationSec: 45 * 60,
+        distanceM: 0,
+        pitchFootprint: null,
+      })
+    ).toBe('5-a-side');
   });
 });

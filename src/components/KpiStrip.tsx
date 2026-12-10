@@ -125,19 +125,40 @@ export function KpiStrip({ kpis }: KpiStripProps) {
           </span>
           <Activity className="h-4 w-4 text-emerald-300 shrink-0" />
         </div>
-        <div className="mt-2.5 flex items-center gap-2.5 flex-wrap">
-          <span className="telemetry-num font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-white">
-            {kpis.acwr.ratio != null ? kpis.acwr.ratio.toFixed(2) : '—'}
-          </span>
-          <span
-            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}
-          >
-            {kpis.acwr.label}
-          </span>
-        </div>
-        <p className="mt-2 text-xs text-slate-200 telemetry-num">
-          This wk {kpis.acwr.acuteLoad} vs 4-wk avg {kpis.acwr.chronicLoad} · 0.8–1.3 sweet spot
-        </p>
+        {kpis.acwr.lowBaseline ? (
+          <>
+            <div className="mt-2.5 flex items-center gap-2.5 flex-wrap">
+              <span className="telemetry-num font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                {kpis.acwr.ratio != null ? kpis.acwr.ratio.toFixed(2) : '—'}
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${ACWR_BADGE_STYLES.low.bg} ${ACWR_BADGE_STYLES.low.text} ${ACWR_BADGE_STYLES.low.border}`}
+              >
+                Light Baseline
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-slate-200 telemetry-num">
+              Only {kpis.acwr.chronicMatchCount}{' '}
+              {kpis.acwr.chronicMatchCount === 1 ? 'game' : 'games'} in 28d — need 3+ games for load spike alerts
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="mt-2.5 flex items-center gap-2.5 flex-wrap">
+              <span className="telemetry-num font-mono text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+                {kpis.acwr.ratio != null ? kpis.acwr.ratio.toFixed(2) : '—'}
+              </span>
+              <span
+                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${badgeStyle.bg} ${badgeStyle.text} ${badgeStyle.border}`}
+              >
+                {kpis.acwr.label}
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-slate-200 telemetry-num">
+              This wk {kpis.acwr.acuteLoad} vs 4-wk avg {kpis.acwr.chronicLoad} · 0.8–1.3 sweet spot
+            </p>
+          </>
+        )}
       </div>
     </section>
   );

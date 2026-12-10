@@ -15,6 +15,7 @@ import type {
   MatchFormat,
   MatchRecord,
   MatchSource,
+  PitchFootprint,
   SpeedZones,
   TelemetrySample,
 } from './types';
@@ -476,11 +477,91 @@ export function estimateSpeedZonesFromSummary(
   };
 }
 
+function percentileSorted(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  const idx = Math.min(
+    sorted.length - 1,
+    Math.max(0, Math.floor((sorted.length - 1) * p))
+  );
+  return sorted[idx];
+}
+
+export function estimatePitchFootprint(
+  gpsTrack: GpsPoint[]
+): PitchFootprint | null {
+  const valid = gpsTrack.filter(
+    (pt) =>
+      Number.isFinite(pt.lat) &&
+      Number.isFinite(pt.lon) &&
+      Math.abs(pt.lat) <= 90 &&
+      Math.abs(pt.lon) <= 180 &&
+      (Math.abs(pt.lat) >= 0.001 || Math.abs(pt.lon) >= 0.001)
+  );
+  const active = valid.filter((pt) => pt.speedKmh >= 4.5);
+  const src = active.length >= 40 ? active : valid;
+  if (src.length < 20) return null;
+
+  const lats = src.map((p) => p.lat).sort((a, b) => a - b);
+  const lons = src.map((p) => p.lon).sort((a, b) => a - b);
+  const lat0 = percentileSorted(lats, 0.5);
+  const lon0 = percentileSorted(lons, 0.5);
+  const cosLat = Math.cos((lat0 * Math.PI) / 180) || 1;
+
+  const xy: Array<[number, number]> = src.map((p) => [
+    (p.lon - lon0) * 111_320 * cosLat,
+    (p.lat - lat0) * 111_320,
+  ]);
+
+  const radii = xy.map(([x, y]) => Math.hypot(x, y)).sort((a, b) => a - b);
+  const rCap = Math.max(45, percentileSorted(radii, 0.8) * 2.2);
+  const inField = xy.filter(([x, y]) => Math.hypot(x, y) <= rCap);
+  if (inField.length < 20) return null;
+
+  const mx = inField.reduce((s, p) => s + p[0], 0) / inField.length;
+  const my = inField.reduce((s, p) => s + p[1], 0) / inField.length;
+
+  let cxx = 0;
+  let cxy = 0;
+  let cyy = 0;
+  for (const [x, y] of inField) {
+    const dx = x - mx;
+    const dy = y - my;
+    cxx += dx * dx;
+    cxy += dx * dy;
+    cyy += dy * dy;
+  }
+
+  const theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+  const cosT = Math.cos(theta);
+  const sinT = Math.sin(theta);
+
+  const us = inField
+    .map(([x, y]) => (x - mx) * cosT + (y - my) * sinT)
+    .sort((a, b) => a - b);
+  const vs = inField
+    .map(([x, y]) => -(x - mx) * sinT + (y - my) * cosT)
+    .sort((a, b) => a - b);
+
+  const spanU = percentileSorted(us, 0.96) - percentileSorted(us, 0.04);
+  const spanV = percentileSorted(vs, 0.96) - percentileSorted(vs, 0.04);
+
+  const lengthM = Math.round(Math.max(spanU, spanV));
+  const widthM = Math.round(Math.min(spanU, spanV));
+  const areaM2 = Math.round(lengthM * widthM);
+
+  if (lengthM < 18 || lengthM > 140 || widthM < 12 || widthM > 100) {
+    return null;
+  }
+
+  return { lengthM, widthM, areaM2 };
+}
+
 export function inferMatchFormat(opts: {
   fileName?: string;
   title?: string;
   durationSec: number;
   distanceM: number;
+  pitchFootprint?: PitchFootprint | null;
 }): MatchFormat {
   const haystack = `${opts.title ?? ''} ${opts.fileName ?? ''}`.toLowerCase();
 
@@ -491,6 +572,17 @@ export function inferMatchFormat(opts: {
     return '8-a-side';
   }
   if (/(5\s*-?\s*a\s*-?\s*side|5v5|futsal|indoor|6\s*-?\s*a\s*-?\s*side|6v6)/i.test(haystack)) {
+    return '5-a-side';
+  }
+
+  const fp = opts.pitchFootprint;
+  if (fp) {
+    if ((fp.lengthM >= 80 && fp.widthM >= 45) || fp.areaM2 >= 3800) {
+      return '11-a-side';
+    }
+    if (fp.lengthM >= 46 || fp.areaM2 >= 1350) {
+      return '8-a-side';
+    }
     return '5-a-side';
   }
 
@@ -542,12 +634,13 @@ export function computeMatchMetrics(input: ComputeMatchMetricsInput): MatchRecor
   const extraSpikes = input.extraSpikesFiltered ?? 0;
   const gpsSpikesFiltered = speedMetrics.gpsSpikesFiltered + extraSpikes;
 
-  // 2. GPS track determination
+  // 2. GPS track & pitch footprint determination
   const gpsTrack = input.gpsTrack ?? [];
   const hasGps =
     input.hasGpsOverride !== undefined
       ? input.hasGpsOverride
       : gpsTrack.length >= 10;
+  const pitchFootprint = hasGps ? estimatePitchFootprint(gpsTrack) : null;
 
   // 3. Distance reconciliation
   let distanceM = 0;
@@ -714,6 +807,7 @@ export function computeMatchMetrics(input: ComputeMatchMetricsInput): MatchRecor
       title: input.title,
       durationSec,
       distanceM,
+      pitchFootprint,
     });
 
   const id = generateMatchId(validStart, durationSec);
@@ -730,6 +824,7 @@ export function computeMatchMetrics(input: ComputeMatchMetricsInput): MatchRecor
       ? { garminActivityId: input.garminActivityId }
       : {}),
     hasGps,
+    ...(pitchFootprint ? { pitchFootprint } : {}),
     distanceM,
     steadyDistanceM,
     highIntensityDistanceM,

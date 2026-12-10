@@ -69,7 +69,22 @@ describe('calculateACWR rolling 7d vs 28d chronic average', () => {
     expect(res.chronicLoad).toBe(165);
     expect(res.ratio).toBe(1.33);
     expect(res.status).toBe('spike');
+    expect(res.lowBaseline).toBe(false);
     expect(res.anchoredToLatest).toBe(false);
+  });
+
+  it('sets lowBaseline when fewer than 3 matches fall in the 28d window', () => {
+    const ref = new Date('2026-12-07T12:00:00Z');
+    const matches = [
+      makeDummyMatch(2, 120, ref),
+      makeDummyMatch(20, 140, ref),
+    ];
+
+    const res = calculateACWR(matches, ref);
+    expect(res.chronicMatchCount).toBe(2);
+    expect(res.lowBaseline).toBe(true);
+    expect(res.ratio).toBe(1.85);
+    expect(res.status).toBe('high_risk');
   });
 
   it('anchors to latest match when all matches are older than 28 days', () => {
@@ -84,6 +99,7 @@ describe('calculateACWR rolling 7d vs 28d chronic average', () => {
 
     const res = calculateACWR(matches, ref, { anchorToLatestIfStale: true });
     expect(res.anchoredToLatest).toBe(true);
+    expect(res.lowBaseline).toBe(false);
     expect(res.ratio).toBe(1);
     expect(res.status).toBe('sweet_spot');
   });

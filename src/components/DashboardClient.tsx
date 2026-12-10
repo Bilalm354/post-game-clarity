@@ -7,6 +7,8 @@ import { parseAndValidateBackup, serializeBackup } from '@/lib/backup';
 import {
   clearAllMatches,
   db,
+  deleteMatch,
+  reconcileStoredMatches,
   restoreMatchesFromBackup,
   updateMatchFormat,
   upsertMatchesDedup,
@@ -38,7 +40,7 @@ import { WorkRateScatterChart } from './charts/WorkRateScatterChart';
 const LAST_SYNC_STORAGE_KEY = 'pgc_last_garmin_sync';
 const GUIDE_DISMISSED_STORAGE_KEY = 'pgc_guide_dismissed';
 const AUTO_SYNC_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
-const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+const ONE_EIGHTY_DAYS_MS = 180 * 24 * 60 * 60 * 1000;
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 
 function formatLastSyncTime(ms: number | null): string | null {
@@ -61,6 +63,8 @@ export function DashboardClient() {
   const [notice, setNotice] = useState<UploadNotice | null>(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [clearModalOpen, setClearModalOpen] = useState(false);
+  const [pendingDeleteMatch, setPendingDeleteMatch] =
+    useState<MatchRecord | null>(null);
 
   const [garminStatus, setGarminStatus] = useState<GarminSyncStatus | null>(null);
   const [garminSyncing, setGarminSyncing] = useState(false);
@@ -96,6 +100,7 @@ export function DashboardClient() {
           ratio: null,
           status: 'insufficient' as const,
           label: 'No Baseline',
+          lowBaseline: false,
           acuteLoad: 0,
           chronicLoad: 0,
           total28dLoad: 0,
@@ -134,10 +139,11 @@ export function DashboardClient() {
         .map((m) => new Date(m.startTime).getTime())
         .filter((ms) => Number.isFinite(ms));
 
-      const sinceMs =
-        garminTimes.length > 0
-          ? Math.max(...garminTimes) - TWO_DAYS_MS
-          : Date.now() - NINETY_DAYS_MS;
+      const sinceMs = !opts.silent
+        ? Date.now() - ONE_EIGHTY_DAYS_MS
+        : garminTimes.length > 0
+        ? Math.max(...garminTimes) - TWO_DAYS_MS
+        : Date.now() - ONE_EIGHTY_DAYS_MS;
       const sinceIso = new Date(sinceMs).toISOString();
 
       let startOffset = 0;
@@ -242,6 +248,33 @@ export function DashboardClient() {
       const savedSyncMs = savedSyncRaw ? Number(savedSyncRaw) : null;
       if (!ignore && savedSyncMs && Number.isFinite(savedSyncMs)) {
         setLastGarminSyncMs(savedSyncMs);
+      }
+
+      try {
+        const reconciled = await reconcileStoredMatches();
+        if (!ignore && (reconciled.updatedFormats > 0 || reconciled.removedDrills > 0)) {
+          const notes: string[] = [];
+          if (reconciled.updatedFormats > 0) {
+            notes.push(
+              `refined ${reconciled.updatedFormats} match ${
+                reconciled.updatedFormats === 1 ? 'format' : 'formats'
+              } from GPS pitch size`
+            );
+          }
+          if (reconciled.removedDrills > 0) {
+            notes.push(
+              `removed ${reconciled.removedDrills} non-match drill${
+                reconciled.removedDrills === 1 ? '' : 's'
+              }`
+            );
+          }
+          setNotice({
+            kind: 'info',
+            message: `Auto-updated local matches: ${notes.join(' · ')}.`,
+          });
+        }
+      } catch {
+        // Non-fatal IndexedDB reconciliation error
       }
 
       try {
@@ -464,6 +497,17 @@ export function DashboardClient() {
     await updateMatchFormat(id, format);
   };
 
+  const handleConfirmDeleteSingle = async () => {
+    if (!pendingDeleteMatch) return;
+    const removedTitle = pendingDeleteMatch.title;
+    await deleteMatch(pendingDeleteMatch.id);
+    setPendingDeleteMatch(null);
+    setNotice({
+      kind: 'info',
+      message: `Removed "${removedTitle}" from local storage.`,
+    });
+  };
+
   const isLoading = matches === undefined;
   const lastSyncLabel = formatLastSyncTime(lastGarminSyncMs);
 
@@ -546,6 +590,7 @@ export function DashboardClient() {
                 <MatchLog
                   matches={filteredMatches}
                   onFormatChange={handleFormatChange}
+                  onRequestDelete={setPendingDeleteMatch}
                 />
               </>
             )}
@@ -574,6 +619,15 @@ export function DashboardClient() {
         confirmLabel="Clear All Data"
         onCancel={() => setClearModalOpen(false)}
         onConfirm={handleConfirmClearAll}
+      />
+
+      <ConfirmModal
+        open={pendingDeleteMatch !== null}
+        title={`Remove "${pendingDeleteMatch?.title ?? 'match'}"?`}
+        description="This removes this session and its check-in notes from your browser's local IndexedDB storage."
+        confirmLabel="Remove Match"
+        onCancel={() => setPendingDeleteMatch(null)}
+        onConfirm={handleConfirmDeleteSingle}
       />
     </div>
   );

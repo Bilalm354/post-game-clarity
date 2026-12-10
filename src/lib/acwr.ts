@@ -94,6 +94,7 @@ export function calculateACWR(
     ratio,
     status,
     label,
+    lowBaseline: chronicMatchCount > 0 && chronicMatchCount < 3,
     acuteLoad: round1(acuteLoad),
     chronicLoad: round1(chronicLoad),
     total28dLoad: round1(total28dLoad),

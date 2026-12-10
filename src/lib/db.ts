@@ -1,4 +1,6 @@
 import Dexie, { type Table } from 'dexie';
+import { isNonMatchDrillTitle } from './garmin/filter';
+import { estimatePitchFootprint, inferMatchFormat } from './metrics';
 import type { MatchCheckIn, MatchFormat, MatchRecord } from './types';
 
 class PostGameClarityDB extends Dexie {
@@ -115,7 +117,73 @@ export async function updateMatchFormat(
   id: string,
   format: MatchFormat
 ): Promise<void> {
-  await db.matches.update(id, { format });
+  await db.matches.update(id, { format, formatLocked: true });
+}
+
+export interface ReconcileStoredResult {
+  updatedFormats: number;
+  updatedFootprints: number;
+  removedDrills: number;
+}
+
+/**
+ * Non-destructively reconciles existing local matches after classifier upgrades:
+ * - Removes previously synced empty Garmin non-match drills (e.g. "Football Skills")
+ *   unless the user added check-in notes/ratings.
+ * - Computes GPS pitch footprint & refines format unless the user locked format manually.
+ */
+export async function reconcileStoredMatches(): Promise<ReconcileStoredResult> {
+  let updatedFormats = 0;
+  let updatedFootprints = 0;
+  let removedDrills = 0;
+
+  await db.transaction('rw', db.matches, async () => {
+    const all = await db.matches.toArray();
+    for (const m of all) {
+      const hasCheckInData =
+        m.checkIn.rpe != null ||
+        m.checkIn.legFreshness != null ||
+        m.checkIn.notes.trim().length > 0;
+
+      if (
+        m.source === 'garmin' &&
+        !m.hasGps &&
+        m.distanceM === 0 &&
+        isNonMatchDrillTitle(m.title) &&
+        !hasCheckInData
+      ) {
+        await db.matches.delete(m.id);
+        removedDrills += 1;
+        continue;
+      }
+
+      if (m.hasGps && m.gpsTrack.length >= 20 && !m.pitchFootprint) {
+        const fp = estimatePitchFootprint(m.gpsTrack);
+        if (fp) {
+          const nextFormat = m.formatLocked
+            ? m.format
+            : inferMatchFormat({
+                fileName: m.sourceFileName,
+                title: m.title,
+                durationSec: m.durationSec,
+                distanceM: m.distanceM,
+                pitchFootprint: fp,
+              });
+          const formatChanged = nextFormat !== m.format;
+          await db.matches.update(m.id, {
+            pitchFootprint: fp,
+            ...(formatChanged ? { format: nextFormat } : {}),
+          });
+          updatedFootprints += 1;
+          if (formatChanged) {
+            updatedFormats += 1;
+          }
+        }
+      }
+    }
+  });
+
+  return { updatedFormats, updatedFootprints, removedDrills };
 }
 
 export async function updateMatchCheckIn(

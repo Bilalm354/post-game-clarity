@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronRight, MapPinOff } from 'lucide-react';
+import { ChevronRight, MapPinOff, Trash2 } from 'lucide-react';
 import { MATCH_FORMATS } from '@/lib/constants';
 import type { MatchFormat, MatchRecord } from '@/lib/types';
 
 interface MatchLogProps {
   matches: MatchRecord[];
   onFormatChange: (id: string, format: MatchFormat) => void;
+  onRequestDelete?: (match: MatchRecord) => void;
 }
 
 function formatDuration(seconds: number): string {
@@ -26,7 +27,11 @@ function formatDateLabel(iso: string): string {
   });
 }
 
-export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
+export function MatchLog({
+  matches,
+  onFormatChange,
+  onRequestDelete,
+}: MatchLogProps) {
   const sorted = [...matches].sort(
     (a, b) =>
       new Date(b.startTime).getTime() - new Date(a.startTime).getTime()
@@ -38,7 +43,7 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
         <div>
           <h2 className="text-base font-semibold text-white">Match Log</h2>
           <p className="text-xs text-slate-200">
-            Format is auto-guessed from title, time &amp; distance — change via dropdown anytime · Tap a match for pitch map &amp; check-in
+            Format is auto-detected from title &amp; GPS pitch size — change via dropdown anytime · Tap a match for pitch map &amp; check-in
           </p>
         </div>
         <span className="telemetry-num rounded-full border border-slate-300/30 bg-[#0a101b] px-3 py-1 font-mono text-xs font-medium text-slate-100">
@@ -77,21 +82,28 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     </Link>
                   </div>
 
-                  <select
-                    aria-label={`Format for ${m.title}`}
-                    value={m.format}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) =>
-                      onFormatChange(m.id, e.target.value as MatchFormat)
-                    }
-                    className="shrink-0 rounded-lg border border-slate-300/35 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-white focus:border-blue-400 focus:outline-none"
-                  >
-                    {MATCH_FORMATS.map((fmt) => (
-                      <option key={fmt} value={fmt}>
-                        {fmt}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <select
+                      aria-label={`Format for ${m.title}`}
+                      value={m.format}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) =>
+                        onFormatChange(m.id, e.target.value as MatchFormat)
+                      }
+                      className="shrink-0 rounded-lg border border-slate-300/35 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-white focus:border-blue-400 focus:outline-none"
+                    >
+                      {MATCH_FORMATS.map((fmt) => (
+                        <option key={fmt} value={fmt}>
+                          {fmt}
+                        </option>
+                      ))}
+                    </select>
+                    {m.pitchFootprint && (
+                      <span className="telemetry-num font-mono text-[10px] text-slate-300">
+                        {m.pitchFootprint.lengthM}×{m.pitchFootprint.widthM}m
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 rounded-xl border border-slate-300/20 bg-[#0a101b] p-2.5 text-xs telemetry-num font-mono">
@@ -164,13 +176,26 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     )}
                   </div>
 
-                  <Link
-                    href={`/matches/${encodeURIComponent(m.id)}`}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200"
-                  >
-                    <span>Inspect</span>
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </Link>
+                  <div className="flex items-center gap-2">
+                    {onRequestDelete && (
+                      <button
+                        type="button"
+                        onClick={() => onRequestDelete(m)}
+                        aria-label={`Remove ${m.title}`}
+                        title="Remove match"
+                        className="inline-flex items-center rounded-lg border border-red-400/35 bg-[#0a101b] p-1.5 text-red-300 transition-colors hover:border-red-300/60 hover:bg-red-500/20 hover:text-red-200"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    <Link
+                      href={`/matches/${encodeURIComponent(m.id)}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-sky-300 hover:text-sky-200"
+                    >
+                      <span>Inspect</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             ))}
@@ -220,20 +245,27 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     </td>
 
                     <td className="px-4 py-3.5">
-                      <select
-                        aria-label={`Format for ${m.title}`}
-                        value={m.format}
-                        onChange={(e) =>
-                          onFormatChange(m.id, e.target.value as MatchFormat)
-                        }
-                        className="rounded-lg border border-slate-300/35 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-white transition-colors hover:border-slate-200/55 focus:border-blue-400 focus:outline-none"
-                      >
-                        {MATCH_FORMATS.map((fmt) => (
-                          <option key={fmt} value={fmt}>
-                            {fmt}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex flex-col items-start gap-1">
+                        <select
+                          aria-label={`Format for ${m.title}`}
+                          value={m.format}
+                          onChange={(e) =>
+                            onFormatChange(m.id, e.target.value as MatchFormat)
+                          }
+                          className="rounded-lg border border-slate-300/35 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-white transition-colors hover:border-slate-200/55 focus:border-blue-400 focus:outline-none"
+                        >
+                          {MATCH_FORMATS.map((fmt) => (
+                            <option key={fmt} value={fmt}>
+                              {fmt}
+                            </option>
+                          ))}
+                        </select>
+                        {m.pitchFootprint && (
+                          <span className="telemetry-num font-mono text-[10px] text-slate-300">
+                            {m.pitchFootprint.lengthM}×{m.pitchFootprint.widthM}m
+                          </span>
+                        )}
+                      </div>
                     </td>
 
                     <td className="px-4 py-3.5 text-right telemetry-num font-mono text-white">
@@ -291,13 +323,26 @@ export function MatchLog({ matches, onFormatChange }: MatchLogProps) {
                     </td>
 
                     <td className="px-4 py-3.5 text-right">
-                      <Link
-                        href={`/matches/${encodeURIComponent(m.id)}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-sky-300 transition-colors hover:border-sky-300 hover:text-sky-200"
-                      >
-                        <span>Open</span>
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </Link>
+                      <div className="inline-flex items-center gap-1.5">
+                        <Link
+                          href={`/matches/${encodeURIComponent(m.id)}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-400/40 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-sky-300 transition-colors hover:border-sky-300 hover:text-sky-200"
+                        >
+                          <span>Open</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Link>
+                        {onRequestDelete && (
+                          <button
+                            type="button"
+                            onClick={() => onRequestDelete(m)}
+                            aria-label={`Remove ${m.title}`}
+                            title="Remove match"
+                            className="inline-flex items-center rounded-lg border border-red-400/35 bg-[#0a101b] p-1.5 text-red-300 transition-colors hover:border-red-300/60 hover:bg-red-500/20 hover:text-red-200"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

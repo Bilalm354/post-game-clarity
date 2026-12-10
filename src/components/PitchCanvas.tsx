@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Flame, MapPinOff, Route } from 'lucide-react';
 import { HIGH_INTENSITY_SPEED_KMH, SPRINT_SPEED_KMH } from '@/lib/constants';
-import type { GpsPoint } from '@/lib/types';
+import type { GpsPoint, PitchFootprint } from '@/lib/types';
 
 interface PitchCanvasProps {
   hasGps: boolean;
   gpsTrack: GpsPoint[];
   spikesFiltered: number;
+  pitchFootprint?: PitchFootprint;
 }
 
 type PitchMode = 'trace' | 'heat';
@@ -17,6 +18,7 @@ interface NormalizedPoint {
   nx: number;
   ny: number;
   speedKmh: number;
+  offPitch?: boolean;
 }
 
 function percentile(sorted: number[], p: number): number {
@@ -31,37 +33,102 @@ function percentile(sorted: number[], p: number): number {
 function normalizePitchTrack(gpsTrack: GpsPoint[]): NormalizedPoint[] {
   if (gpsTrack.length < 2) return [];
 
-  const meanLat =
-    gpsTrack.reduce((acc, pt) => acc + pt.lat, 0) / gpsTrack.length;
-  const lonScale = Math.cos((meanLat * Math.PI) / 180) || 1;
+  if (gpsTrack.length < 20) {
+    const meanLat =
+      gpsTrack.reduce((acc, pt) => acc + pt.lat, 0) / gpsTrack.length;
+    const lonScale = Math.cos((meanLat * Math.PI) / 180) || 1;
+    const xs = gpsTrack.map((pt) => pt.lon * lonScale);
+    const ys = gpsTrack.map((pt) => pt.lat);
+    const sortedX = [...xs].sort((a, b) => a - b);
+    const sortedY = [...ys].sort((a, b) => a - b);
+    const minX = percentile(sortedX, 0.02);
+    const maxX = percentile(sortedX, 0.98);
+    const minY = percentile(sortedY, 0.02);
+    const maxY = percentile(sortedY, 0.98);
+    const spanX = Math.max(1e-7, maxX - minX);
+    const spanY = Math.max(1e-7, maxY - minY);
+    const swapAxes = spanY > spanX;
+    return gpsTrack.map((pt, i) => {
+      const clampedX = Math.min(1.04, Math.max(-0.04, (xs[i] - minX) / spanX));
+      const clampedY = Math.min(1.04, Math.max(-0.04, 1 - (ys[i] - minY) / spanY));
+      return {
+        nx: swapAxes ? clampedY : clampedX,
+        ny: swapAxes ? clampedX : clampedY,
+        speedKmh: pt.speedKmh,
+      };
+    });
+  }
 
-  const xs = gpsTrack.map((pt) => pt.lon * lonScale);
-  const ys = gpsTrack.map((pt) => pt.lat);
+  const active = gpsTrack.filter((pt) => pt.speedKmh >= 4.5);
+  const src = active.length >= 40 ? active : gpsTrack;
 
-  const sortedX = [...xs].sort((a, b) => a - b);
-  const sortedY = [...ys].sort((a, b) => a - b);
+  const srcLats = src.map((p) => p.lat).sort((a, b) => a - b);
+  const srcLons = src.map((p) => p.lon).sort((a, b) => a - b);
+  const lat0 = percentile(srcLats, 0.5);
+  const lon0 = percentile(srcLons, 0.5);
+  const cosLat = Math.cos((lat0 * Math.PI) / 180) || 1;
 
-  const minX = percentile(sortedX, 0.02);
-  const maxX = percentile(sortedX, 0.98);
-  const minY = percentile(sortedY, 0.02);
-  const maxY = percentile(sortedY, 0.98);
+  const toLocalMeters = (pt: GpsPoint): [number, number] => [
+    (pt.lon - lon0) * 111_320 * cosLat,
+    (pt.lat - lat0) * 111_320,
+  ];
 
-  const spanX = Math.max(1e-7, maxX - minX);
-  const spanY = Math.max(1e-7, maxY - minY);
+  const srcXY = src.map(toLocalMeters);
+  const radii = srcXY.map(([x, y]) => Math.hypot(x, y)).sort((a, b) => a - b);
+  const rCap = Math.max(45, percentile(radii, 0.8) * 2.2);
+  const filteredInField = srcXY.filter(([x, y]) => Math.hypot(x, y) <= rCap);
+  const inField = filteredInField.length >= 10 ? filteredInField : srcXY;
 
-  // Auto-orient longer pitch axis horizontally
-  const swapAxes = spanY > spanX;
+  const mx = inField.reduce((s, p) => s + p[0], 0) / inField.length;
+  const my = inField.reduce((s, p) => s + p[1], 0) / inField.length;
 
-  return gpsTrack.map((pt, i) => {
-    const rawX = (xs[i] - minX) / spanX;
-    const rawY = 1 - (ys[i] - minY) / spanY;
-    const clampedX = Math.min(1.04, Math.max(-0.04, rawX));
-    const clampedY = Math.min(1.04, Math.max(-0.04, rawY));
+  let cxx = 0;
+  let cxy = 0;
+  let cyy = 0;
+  for (const [x, y] of inField) {
+    const dx = x - mx;
+    const dy = y - my;
+    cxx += dx * dx;
+    cxy += dx * dy;
+    cyy += dy * dy;
+  }
+
+  const theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+  const cosT = Math.cos(theta);
+  const sinT = Math.sin(theta);
+
+  const rotatePoint = ([x, y]: [number, number]): [number, number] => [
+    (x - mx) * cosT + (y - my) * sinT,
+    -(x - mx) * sinT + (y - my) * cosT,
+  ];
+
+  const rotatedInField = inField.map(rotatePoint);
+  const sortedU = rotatedInField.map(([u]) => u).sort((a, b) => a - b);
+  const sortedV = rotatedInField.map(([, v]) => v).sort((a, b) => a - b);
+
+  const minU = percentile(sortedU, 0.04);
+  const maxU = percentile(sortedU, 0.96);
+  const minV = percentile(sortedV, 0.04);
+  const maxV = percentile(sortedV, 0.96);
+
+  const spanU = Math.max(1e-3, maxU - minU);
+  const spanV = Math.max(1e-3, maxV - minV);
+  const swapAxes = spanV > spanU;
+
+  return gpsTrack.map((pt) => {
+    const [u, v] = rotatePoint(toLocalMeters(pt));
+    const rawX = swapAxes ? (v - minV) / spanV : (u - minU) / spanU;
+    const rawY = swapAxes
+      ? 1 - (u - minU) / spanU
+      : 1 - (v - minV) / spanV;
+    const offPitch =
+      rawX < -0.18 || rawX > 1.18 || rawY < -0.18 || rawY > 1.18;
 
     return {
-      nx: swapAxes ? clampedY : clampedX,
-      ny: swapAxes ? clampedX : clampedY,
+      nx: Math.min(1.04, Math.max(-0.04, rawX)),
+      ny: Math.min(1.04, Math.max(-0.04, rawY)),
       speedKmh: pt.speedKmh,
+      offPitch,
     };
   });
 }
@@ -135,6 +202,7 @@ function drawHeatmap(
   const radiusCells = 5;
 
   for (const pt of points) {
+    if (pt.offPitch) continue;
     const cx = pt.nx * (cols - 1);
     const cy = pt.ny * (rows - 1);
     const x0 = Math.max(0, Math.floor(cx - radiusCells));
@@ -220,6 +288,7 @@ export function PitchCanvas({
   hasGps,
   gpsTrack,
   spikesFiltered,
+  pitchFootprint,
 }: PitchCanvasProps) {
   const [mode, setMode] = useState<PitchMode>('trace');
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -293,6 +362,8 @@ export function PitchCanvas({
       for (let i = 1; i < normalizedPoints.length; i += 1) {
         const a = normalizedPoints[i - 1];
         const b = normalizedPoints[i];
+        if (a.offPitch || b.offPitch) continue;
+
         const x1 = padX + a.nx * pitchW;
         const y1 = padY + a.ny * pitchH;
         const x2 = padX + b.nx * pitchW;
@@ -316,9 +387,11 @@ export function PitchCanvas({
         ctx.stroke();
       }
 
-      // Start & End markers
-      const first = normalizedPoints[0];
-      const last = normalizedPoints[normalizedPoints.length - 1];
+      // Start & End markers (prefer on-pitch points)
+      const inFieldPts = normalizedPoints.filter((p) => !p.offPitch);
+      const markerPts = inFieldPts.length >= 2 ? inFieldPts : normalizedPoints;
+      const first = markerPts[0];
+      const last = markerPts[markerPts.length - 1];
 
       ctx.fillStyle = '#10b981';
       ctx.beginPath();
@@ -364,11 +437,18 @@ export function PitchCanvas({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-white">
-            Relative Pitch Canvas
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-base font-semibold text-white">
+              Relative Pitch Canvas
+            </h2>
+            {pitchFootprint && (
+              <span className="telemetry-num rounded-full border border-sky-400/45 bg-sky-500/20 px-2 py-0.5 font-mono text-[11px] font-medium text-sky-200">
+                ~{pitchFootprint.lengthM}×{pitchFootprint.widthM}m
+              </span>
+            )}
+          </div>
           <p className="text-xs text-slate-200 telemetry-num">
-            Percentile-normalized XY track ({normalizedPoints.length} points
+            PCA-rotated XY track ({normalizedPoints.filter((p) => !p.offPitch).length} on-pitch points
             {spikesFiltered > 0
               ? ` · ${spikesFiltered} GPS spike${spikesFiltered === 1 ? '' : 's'} >38 km/h filtered`
               : ''}

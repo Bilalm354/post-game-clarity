@@ -48,7 +48,7 @@ export function buildPerformanceSummary(
   referenceDate: Date = new Date()
 ): PerformanceSummary {
   const formatRuleSummary =
-    'Format auto-detection: checks title keywords first (5v5, 8-a-side, 11v11, indoor/futsal), then duration & distance (≥78 min or ≥7.8 km → 11-a-side; ≥54 min or ≥4.6 km → 8-a-side; otherwise 5-a-side). Change any match in the log below.';
+    'Format auto-detection: checks title keywords first (5v5, 8-a-side, 11v11, indoor/futsal), then measured GPS pitch size (<46m → 5-a-side; 46–79m → 8-a-side; ≥80×45m → 11-a-side), or duration & distance when GPS is absent (≥78 min or ≥7.8 km → 11-a-side; ≥54 min or ≥4.6 km → 8-a-side; otherwise 5-a-side). Change any match in the log below.';
 
   if (matches.length === 0) {
     return {
@@ -104,6 +104,9 @@ export function buildPerformanceSummary(
     .join(', ');
 
   const latestMs = new Date(sortedNewest[0].startTime).getTime();
+  const earliestMs = new Date(
+    sortedNewest[sortedNewest.length - 1].startTime
+  ).getTime();
   const daysSinceLatest = Math.max(
     0,
     Math.floor((referenceDate.getTime() - latestMs) / DAY_MS)
@@ -119,9 +122,22 @@ export function buildPerformanceSummary(
     ? ` (latest 28-day window ending ${sortedNewest[0].startTime.slice(0, 10)})`
     : ' in the last 4 weeks';
 
+  const spanDays = Math.max(1, (latestMs - earliestMs) / DAY_MS);
+  let overallCadenceNote = '';
+  if (spanDays > 35 && sortedNewest.length >= 3) {
+    const overallWeeks = Math.max(1, spanDays / 7);
+    const overallPerWeek = round1(sortedNewest.length / overallWeeks);
+    const earliestMonthYear = new Date(earliestMs).toLocaleDateString('en-US', {
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+    overallCadenceNote = ` Across all ${sortedNewest.length} matches since ${earliestMonthYear}: ~${overallPerWeek.toFixed(1)}/wk overall.`;
+  }
+
   const rhythmSummary = `Played ${count28d > 0 ? count28d : sortedNewest.length} ${
     (count28d > 0 ? count28d : sortedNewest.length) === 1 ? 'match' : 'matches'
-  }${anchorNote} — ${formatSplit || sortedNewest[0].format}, averaging ${avgDurMin} min. Last match: ${recencyText}.`;
+  }${anchorNote} — ${formatSplit || sortedNewest[0].format}, averaging ${avgDurMin} min. Last match: ${recencyText}.${overallCadenceNote}`;
 
   // Trends: compare recent 14d vs prior 14d + ACWR load status
   const recent14d = window28d.filter(
@@ -153,7 +169,15 @@ export function buildPerformanceSummary(
   let loadExplanation =
     'Log games across 2–4 weeks so PostGameClarity can compare your 7-day load against your monthly average.';
 
-  if (count28d >= 2 && acwr.ratio != null) {
+  if (acwr.lowBaseline && acwr.ratio != null) {
+    trendsBadge = acwr.ratio > 1.3 ? 'Light Month / Return' : 'Light Baseline';
+    trendsTone = 'sky';
+    loadExplanation = `Played ${acwr.acuteMatchCount} ${
+      acwr.acuteMatchCount === 1 ? 'match' : 'matches'
+    } in the last 7 days (${acwr.chronicMatchCount} in 28 days), so the ${acwr.ratio.toFixed(
+      2
+    )}× ratio reflects a quiet month rather than heavy overload. Once you log 3+ matches in 4 weeks, ACWR tracks spike risk reliably.`;
+  } else if (count28d >= 2 && acwr.ratio != null) {
     if (acwr.status === 'sweet_spot') {
       trendsBadge = 'Steady Sweet Spot';
       trendsTone = 'emerald';
@@ -198,16 +222,26 @@ export function buildPerformanceSummary(
     .filter((m) => m.workRateMPerMin > 0 && m.hasHr && m.avgHr != null && m.avgHr > 0)
     .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
 
-  // Prefer comparing same format if one format has >= 4 GPS+HR matches so 5v5 vs 8v8 pitch sizes don't skew pace
+  // Prefer the single dominant format (>= 4 GPS+HR matches, tie-break by most recent) so pitch sizes don't skew pace
   let cohort = allGpsHr;
   let cohortLabel = 'across your outdoor matches';
-  for (const fmt of MATCH_FORMATS) {
-    const sameFmt = allGpsHr.filter((m) => m.format === fmt);
-    if (sameFmt.length >= 4 && sameFmt.length >= cohort.length * 0.5) {
-      cohort = sameFmt;
-      cohortLabel = `in ${fmt} matches`;
-      break;
-    }
+  const formatCandidates = MATCH_FORMATS.map((fmt) => {
+    const items = allGpsHr.filter((m) => m.format === fmt);
+    const latestFmtMs =
+      items.length > 0
+        ? new Date(items[items.length - 1].startTime).getTime()
+        : 0;
+    return { fmt, items, latestFmtMs };
+  })
+    .filter((c) => c.items.length >= 4)
+    .sort(
+      (a, b) =>
+        b.items.length - a.items.length || b.latestFmtMs - a.latestFmtMs
+    );
+
+  if (formatCandidates.length > 0) {
+    cohort = formatCandidates[0].items;
+    cohortLabel = `in ${formatCandidates[0].fmt} matches`;
   }
 
   let fitnessBadge = 'Need More Data';

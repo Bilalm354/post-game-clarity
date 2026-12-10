@@ -10,7 +10,7 @@ import {
 
 export const maxDuration = 60;
 
-const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+const ONE_EIGHTY_DAYS_MS = 180 * 24 * 60 * 60 * 1000;
 
 interface SyncBody {
   sinceIso?: unknown;
@@ -34,10 +34,10 @@ export async function POST(request: NextRequest) {
   try {
     body = (await request.json()) as SyncBody;
   } catch {
-    // Allow empty body with default 90-day window
+    // Allow empty body with default 180-day window
   }
 
-  let sinceDate = new Date(Date.now() - NINETY_DAYS_MS);
+  let sinceDate = new Date(Date.now() - ONE_EIGHTY_DAYS_MS);
   if (typeof body.sinceIso === 'string' && body.sinceIso.trim().length > 0) {
     const parsed = new Date(body.sinceIso);
     if (Number.isFinite(parsed.getTime())) {
@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
       knownMatchIds,
       startOffset,
       maxDownloadsPerBatch: 8,
-      maxPages: 8,
+      maxPages: 16,
     });
 
     return NextResponse.json(result, {

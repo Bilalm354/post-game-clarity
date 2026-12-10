@@ -159,4 +159,39 @@ describe('buildPerformanceSummary', () => {
     expect(summary.fitness.tone).toBe('sky');
     expect(summary.fitness.summary).toContain('156 bpm');
   });
+
+  it('uses calm Light Month / Return trend badge instead of High Fatigue Risk when <3 matches exist in 28d', () => {
+    const template = generateSampleMatches(REF_DATE)[0];
+    const matches: MatchRecord[] = [
+      cloneMatchAtOffset(template, 22, { format: '5-a-side', trimp: 130 }),
+      cloneMatchAtOffset(template, 2, { format: '8-a-side', trimp: 120 }),
+    ];
+
+    const summary = buildPerformanceSummary(matches, REF_DATE);
+
+    expect(summary.trends.badge).toBe('Light Month / Return');
+    expect(summary.trends.tone).toBe('sky');
+    expect(summary.trends.summary.toLowerCase()).toContain('quiet month');
+  });
+
+  it('selects the dominant format cohort across mixed multi-month schedules and appends overall cadence', () => {
+    const template = generateSampleMatches(REF_DATE)[0];
+    const matches: MatchRecord[] = [
+      cloneMatchAtOffset(template, 140, { format: '8-a-side', hasGps: true, hasHr: true, workRateMPerMin: 78, avgHr: 156 }),
+      cloneMatchAtOffset(template, 120, { format: '8-a-side', hasGps: true, hasHr: true, workRateMPerMin: 80, avgHr: 155 }),
+      cloneMatchAtOffset(template, 95, { format: '5-a-side', hasGps: true, hasHr: true, workRateMPerMin: 70, avgHr: 160 }),
+      cloneMatchAtOffset(template, 75, { format: '5-a-side', hasGps: true, hasHr: true, workRateMPerMin: 72, avgHr: 158 }),
+      cloneMatchAtOffset(template, 60, { format: '5-a-side', hasGps: true, hasHr: true, workRateMPerMin: 74, avgHr: 156 }),
+      cloneMatchAtOffset(template, 45, { format: '5-a-side', hasGps: true, hasHr: true, workRateMPerMin: 75, avgHr: 154 }),
+      cloneMatchAtOffset(template, 25, { format: '8-a-side', hasGps: true, hasHr: true, workRateMPerMin: 84, avgHr: 148 }),
+      cloneMatchAtOffset(template, 10, { format: '8-a-side', hasGps: true, hasHr: true, workRateMPerMin: 86, avgHr: 146 }),
+      cloneMatchAtOffset(template, 2, { format: '8-a-side', hasGps: true, hasHr: true, workRateMPerMin: 88, avgHr: 145 }),
+    ];
+
+    const summary = buildPerformanceSummary(matches, REF_DATE);
+
+    expect(summary.fitness.summary).toContain('in 8-a-side matches');
+    expect(summary.fitness.badge).toBe('Improving');
+    expect(summary.rhythm.summary).toContain('overall');
+  });
 });

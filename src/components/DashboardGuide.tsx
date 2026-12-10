@@ -11,7 +11,7 @@ const GUIDE_ITEMS = [
   {
     step: '1',
     title: 'Training Load & Injury Risk (ACWR)',
-    body: 'Compares your last 7 days of heart-rate effort (TRIMP) against your 28-day weekly average. 0.8–1.3 is the Sweet Spot; >1.3 is a Spike; >1.5 means High Risk (back off or rest).',
+    body: 'Compares your last 7 days of heart-rate effort (TRIMP) against your 28-day weekly average. 0.8–1.3 is the Sweet Spot; >1.3 is a Spike; >1.5 means High Risk. Fewer than 3 matches in 28 days shows Light Baseline rather than a fatigue alarm.',
   },
   {
     step: '2',
@@ -31,12 +31,12 @@ const GUIDE_ITEMS = [
   {
     step: '5',
     title: 'How 5, 8 & 11-a-side Is Decided',
-    body: 'First checks your Garmin activity title (e.g. "5v5", "8-a-side", "11v11", "indoor"/"futsal"). If no keyword is found, it guesses from duration & distance: ≥78m or ≥7.8km → 11-a-side; ≥54m or ≥4.6km → 8-a-side; else 5-a-side. Override any match in the Match Log.',
+    body: 'First checks your title (e.g. "5v5", "8-a-side", "11v11"), then measures active GPS pitch size (<46m → 5-a-side, 46–79m → 8-a-side, ≥80×45m → 11-a-side). Indoor/no-GPS matches fall back to duration & distance. Override anytime in Match Log.',
   },
   {
     step: '6',
     title: 'Pitch Map & Post-Match Check-In',
-    body: 'Click Open on any match to see your percentile-normalized GPS trace or heatmap (auto-hidden for indoor sessions), zone splits, and save RPE (1–10), Leg Freshness (1–5), and notes.',
+    body: 'Click Open on any match to see your rotated PCA GPS trace or heatmap (car-park walk-offs filtered out, auto-hidden for indoor sessions), zone splits, and save RPE (1–10), Leg Freshness (1–5), and notes.',
   },
 ];
 

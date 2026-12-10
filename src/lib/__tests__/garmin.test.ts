@@ -117,6 +117,36 @@ describe('Garmin football activity filter & timestamp parser', () => {
         })
       )
     ).toBe(false);
+
+    expect(
+      isFootballActivity(
+        makeSummary({
+          activityType: { typeKey: 'indoor_cardio' },
+          activityName: 'Football Skills',
+          duration: 1548,
+        })
+      )
+    ).toBe(false);
+
+    expect(
+      isFootballActivity(
+        makeSummary({
+          activityType: { typeKey: 'indoor_cardio' },
+          activityName: 'Tuesday 5-a-side Dome',
+          duration: 480,
+        })
+      )
+    ).toBe(false);
+
+    expect(
+      isFootballActivity(
+        makeSummary({
+          activityType: { typeKey: 'soccer' },
+          activityName: 'Football Skills Drill',
+          duration: 300,
+        })
+      )
+    ).toBe(false);
   });
 
   it('parses startTimeGMT strictly as UTC', () => {

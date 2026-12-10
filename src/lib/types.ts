@@ -51,16 +51,24 @@ export interface MatchCheckIn {
   updatedAt?: string;
 }
 
+export interface PitchFootprint {
+  lengthM: number;
+  widthM: number;
+  areaM2: number;
+}
+
 export interface MatchRecord {
   id: string;
   title: string;
   startTime: string; // ISO 8601 UTC timestamp
   durationSec: number;
   format: MatchFormat;
+  formatLocked?: boolean;
   source: MatchSource;
   sourceFileName?: string;
   garminActivityId?: string;
   hasGps: boolean;
+  pitchFootprint?: PitchFootprint;
   distanceM: number;
   steadyDistanceM: number;
   highIntensityDistanceM: number;
@@ -103,6 +111,7 @@ export interface AcwrResult {
   ratio: number | null;
   status: AcwrStatus;
   label: string;
+  lowBaseline?: boolean;
   acuteLoad: number;
   chronicLoad: number;
   total28dLoad: number;

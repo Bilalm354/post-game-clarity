@@ -315,6 +315,11 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
                     <span className="uppercase font-mono text-sky-300">
                       {match.source === 'garmin' ? 'Garmin Sync' : match.source}
                     </span>
+                    {match.pitchFootprint && (
+                      <span className="inline-flex items-center rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-sky-200 telemetry-num">
+                        ~{match.pitchFootprint.lengthM}×{match.pitchFootprint.widthM}m GPS pitch
+                      </span>
+                    )}
                     {!match.hasGps && (
                       <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-medium text-amber-200">
                         <MapPinOff className="h-3 w-3" />
@@ -438,6 +443,7 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
               hasGps={match.hasGps}
               gpsTrack={match.gpsTrack}
               spikesFiltered={match.gpsSpikesFiltered}
+              pitchFootprint={match.pitchFootprint}
             />
 
             {/* HR Zone & Speed Zone Split Bars */}
