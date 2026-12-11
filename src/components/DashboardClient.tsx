@@ -7,6 +7,7 @@ import { computeOverviewKpis } from '@/lib/acwr';
 import { parseAndValidateBackup, serializeBackup } from '@/lib/backup';
 import {
   clearAllMatches,
+  clearSampleMatches,
   db,
   deleteMatch,
   reconcileStoredMatches,
@@ -86,6 +87,16 @@ export function DashboardClient() {
   const syncingRef = useRef(false);
 
   const allMatches = useMemo(() => matches ?? [], [matches]);
+
+  const hasRealMatches = useMemo(
+    () => allMatches.some((m) => m.source !== 'sample'),
+    [allMatches]
+  );
+
+  const sampleCount = useMemo(
+    () => allMatches.filter((m) => m.source === 'sample').length,
+    [allMatches]
+  );
 
   const filteredMatches = useMemo(() => {
     if (activeFormat === 'all') return allMatches;
@@ -264,8 +275,20 @@ export function DashboardClient() {
 
       try {
         const reconciled = await reconcileStoredMatches();
-        if (!ignore && (reconciled.updatedFormats > 0 || reconciled.removedDrills > 0)) {
+        if (
+          !ignore &&
+          (reconciled.removedSamples > 0 ||
+            reconciled.updatedFormats > 0 ||
+            reconciled.removedDrills > 0)
+        ) {
           const notes: string[] = [];
+          if (reconciled.removedSamples > 0) {
+            notes.push(
+              `removed ${reconciled.removedSamples} sample demo ${
+                reconciled.removedSamples === 1 ? 'match' : 'matches'
+              }`
+            );
+          }
           if (reconciled.updatedFormats > 0) {
             notes.push(
               `refined ${reconciled.updatedFormats} match ${
@@ -487,6 +510,18 @@ export function DashboardClient() {
     }
   };
 
+  const handleClearSampleData = async () => {
+    const removed = await clearSampleMatches();
+    setActiveFormat('all');
+    setActiveTab('overview');
+    setNotice({
+      kind: 'info',
+      message: `Cleared ${removed} sample demo ${
+        removed === 1 ? 'match' : 'matches'
+      } from this browser.`,
+    });
+  };
+
   const handleConfirmClearAll = async () => {
     await clearAllMatches();
     setActiveFormat('all');
@@ -554,7 +589,9 @@ export function DashboardClient() {
         onGarminLock={handleGarminLock}
         onOpenAiCoach={() => setAiModalOpen(true)}
         onUploadMatchFiles={(files) => void handleFilesSelected(files)}
-        onLoadSampleData={() => void handleLoadSampleData()}
+        onLoadSampleData={
+          !hasRealMatches ? () => void handleLoadSampleData() : undefined
+        }
         onExportBackup={handleExportBackup}
         onImportBackupFile={handleImportBackup}
         onRequestClearAll={() => setClearModalOpen(true)}
@@ -602,6 +639,26 @@ export function DashboardClient() {
               notice={notice}
               onDismiss={() => setNotice(null)}
             />
+
+            {sampleCount > 0 && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/45 bg-amber-500/15 px-4 py-2.5 text-xs text-amber-100"
+              >
+                <span>
+                  Demo mode — showing {sampleCount} fictional sample{' '}
+                  {sampleCount === 1 ? 'match' : 'matches'} (with example
+                  check-in notes).
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleClearSampleData()}
+                  className="shrink-0 rounded-lg border border-amber-300/45 bg-[#0a101b] px-2.5 py-1 text-xs font-medium text-amber-200 transition-colors hover:border-amber-200 hover:text-white"
+                >
+                  Clear sample data
+                </button>
+              </div>
+            )}
 
             {/* Primary tab navigation & format filter */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

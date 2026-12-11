@@ -51,6 +51,15 @@ export async function upsertMatchesDedup(
       }
     }
 
+    if (incoming.some((m) => m.source !== 'sample')) {
+      const existingAll = await db.matches.toArray();
+      for (const existing of existingAll) {
+        if (existing.source === 'sample') {
+          await db.matches.delete(existing.id);
+        }
+      }
+    }
+
     for (const [id, match] of uniqueIncoming.entries()) {
       const existingById = await db.matches.get(id);
       if (existingById) {
@@ -93,6 +102,15 @@ export async function restoreMatchesFromBackup(
   let skipped = 0;
 
   await db.transaction('rw', db.matches, async () => {
+    if (incoming.some((m) => m.source !== 'sample')) {
+      const existingAll = await db.matches.toArray();
+      for (const existing of existingAll) {
+        if (existing.source === 'sample') {
+          await db.matches.delete(existing.id);
+        }
+      }
+    }
+
     for (const match of incoming) {
       const existing = await db.matches.get(match.id);
       if (existing) {
@@ -113,6 +131,20 @@ export async function restoreMatchesFromBackup(
   return { added, skipped };
 }
 
+export async function clearSampleMatches(): Promise<number> {
+  let removed = 0;
+  await db.transaction('rw', db.matches, async () => {
+    const all = await db.matches.toArray();
+    for (const m of all) {
+      if (m.source === 'sample') {
+        await db.matches.delete(m.id);
+        removed += 1;
+      }
+    }
+  });
+  return removed;
+}
+
 export async function updateMatchFormat(
   id: string,
   format: MatchFormat
@@ -124,10 +156,12 @@ export interface ReconcileStoredResult {
   updatedFormats: number;
   updatedFootprints: number;
   removedDrills: number;
+  removedSamples: number;
 }
 
 /**
  * Non-destructively reconciles existing local matches after classifier upgrades:
+ * - Removes demo sample matches automatically whenever any real match exists.
  * - Removes previously synced empty Garmin non-match drills (e.g. "Football Skills")
  *   unless the user added check-in notes/ratings.
  * - Computes GPS pitch footprint & refines format unless the user locked format manually.
@@ -136,10 +170,19 @@ export async function reconcileStoredMatches(): Promise<ReconcileStoredResult> {
   let updatedFormats = 0;
   let updatedFootprints = 0;
   let removedDrills = 0;
+  let removedSamples = 0;
 
   await db.transaction('rw', db.matches, async () => {
     const all = await db.matches.toArray();
+    const hasRealMatches = all.some((m) => m.source !== 'sample');
+
     for (const m of all) {
+      if (hasRealMatches && m.source === 'sample') {
+        await db.matches.delete(m.id);
+        removedSamples += 1;
+        continue;
+      }
+
       const hasCheckInData =
         m.checkIn.rpe != null ||
         m.checkIn.legFreshness != null ||
@@ -183,7 +226,7 @@ export async function reconcileStoredMatches(): Promise<ReconcileStoredResult> {
     }
   });
 
-  return { updatedFormats, updatedFootprints, removedDrills };
+  return { updatedFormats, updatedFootprints, removedDrills, removedSamples };
 }
 
 export async function updateMatchCheckIn(

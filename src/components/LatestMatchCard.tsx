@@ -44,6 +44,11 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
                 {match.pitchFootprint.lengthM}×{match.pitchFootprint.widthM}m
               </span>
             )}
+            {match.source === 'sample' && (
+              <span className="rounded-full border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                Sample
+              </span>
+            )}
           </div>
           <Link
             href={`/matches/${encodeURIComponent(match.id)}`}

@@ -107,6 +107,11 @@ export function MatchLog({
                           Indoor
                         </span>
                       )}
+                      {m.source === 'sample' && (
+                        <span className="rounded-md border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                          Sample
+                        </span>
+                      )}
                     </div>
                     <Link
                       href={`/matches/${encodeURIComponent(m.id)}`}
@@ -281,6 +286,11 @@ export function MatchLog({
                             <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-200">
                               <MapPinOff className="h-2.5 w-2.5" />
                               Indoor
+                            </span>
+                          )}
+                          {m.source === 'sample' && (
+                            <span className="rounded border border-amber-400/45 bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                              Sample
                             </span>
                           )}
                         </div>
