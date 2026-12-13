@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   createEncryptedKeyCookie,
+  MissingSessionSecretError,
   GARMIN_SESSION_COOKIE,
   getSessionCookieOptions,
 } from '@/lib/garmin/auth';
@@ -26,7 +27,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const encryptedCookie = createEncryptedKeyCookie(apiKey);
+  let encryptedCookie: string;
+  try {
+    encryptedCookie = createEncryptedKeyCookie(apiKey);
+  } catch (error) {
+    if (error instanceof MissingSessionSecretError) {
+      console.error(error.message);
+      return NextResponse.json(
+        { error: 'Garmin sync is not configured on this server yet.' },
+        { status: 503 }
+      );
+    }
+    throw error;
+  }
   const response = NextResponse.json({ ok: true, connected: true });
   response.cookies.set(
     GARMIN_SESSION_COOKIE,

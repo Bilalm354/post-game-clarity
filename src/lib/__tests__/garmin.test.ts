@@ -1,8 +1,9 @@
 import { zipSync } from 'fflate';
 import { FitBaseType, FitEncoder } from 'fit-file-parser/encoder';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   createEncryptedKeyCookie,
+  MissingSessionSecretError,
   readKeyFromCookie,
   resolveGarminApiKey,
 } from '../garmin/auth';
@@ -217,5 +218,28 @@ describe('Garmin Personal API JWT parsing & PIN session security', () => {
     expect(readKeyFromCookie(`${cookie}tampered`, secret)).toBeNull();
     expect(readKeyFromCookie(cookie, 'wrong-secret')).toBeNull();
     expect(readKeyFromCookie(undefined, secret)).toBeNull();
+  });
+});
+
+describe('session secret in production', () => {
+  const originalEnv = { ...process.env };
+  afterEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  it('refuses to encrypt without APP_SESSION_SECRET in production', () => {
+    process.env = { ...originalEnv, NODE_ENV: 'production', VERCEL_PROJECT_ID: 'prj_public' };
+    delete process.env.APP_SESSION_SECRET;
+    expect(() => createEncryptedKeyCookie('garmin-key-1234567890')).toThrow(
+      MissingSessionSecretError
+    );
+    expect(readKeyFromCookie('a.b.c')).toBeNull();
+  });
+
+  it('uses APP_SESSION_SECRET when it is set', () => {
+    process.env = { ...originalEnv, NODE_ENV: 'production', APP_SESSION_SECRET: 'a-long-random-test-secret' };
+    const cookie = createEncryptedKeyCookie('garmin-key-1234567890');
+    expect(readKeyFromCookie(cookie)).toBe('garmin-key-1234567890');
+    expect(readKeyFromCookie(cookie, 'another-secret')).toBeNull();
   });
 });
