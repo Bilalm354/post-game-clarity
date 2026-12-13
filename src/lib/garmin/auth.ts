@@ -7,15 +7,34 @@ export function getGarminPersonalApiKeyFromEnv(): string {
   return (process.env.GARMIN_PERSONAL_API_KEY ?? '').trim();
 }
 
-function deriveEncryptionKey(secretOverride?: string): Buffer {
-  const seed =
-    secretOverride?.trim() ||
-    process.env.APP_SESSION_SECRET?.trim() ||
-    process.env.VERCEL_PROJECT_ID?.trim() ||
-    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
-    'postgame-clarity-v2-local-cookie-key';
+const DEV_ONLY_SEED = 'postgame-clarity-dev-only-cookie-key';
 
-  return crypto.createHash('sha256').update(`pgc-aes:${seed}`).digest();
+export class MissingSessionSecretError extends Error {
+  constructor() {
+    super(
+      'APP_SESSION_SECRET is not set. Set it to a long random string (for example `openssl rand -base64 32`) before connecting Garmin in production.'
+    );
+    this.name = 'MissingSessionSecretError';
+  }
+}
+
+/**
+ * The cookie key comes only from APP_SESSION_SECRET. Values that anyone can
+ * read (project id, deployment URL, a constant in the source) are never used
+ * in production, because they would let anyone decrypt a stolen cookie.
+ */
+function deriveEncryptionKey(secretOverride?: string): Buffer {
+  const secret =
+    secretOverride?.trim() || process.env.APP_SESSION_SECRET?.trim() || '';
+
+  if (!secret && process.env.NODE_ENV === 'production') {
+    throw new MissingSessionSecretError();
+  }
+
+  return crypto
+    .createHash('sha256')
+    .update(`pgc-aes:${secret || DEV_ONLY_SEED}`)
+    .digest();
 }
 
 /**

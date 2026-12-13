@@ -47,7 +47,7 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Dexie (IndexedDB) · R
 ## Garmin sync setup
 
 1. In Garmin Connect on the web, create a free read-only **Personal API key** (up to one year expiry): <https://connect.garmin.com/app/settings/personalApiToken>.
-2. Deploy to Vercel. Recommended: set `APP_SESSION_SECRET` to a long random string. It is the secret that encrypts the Garmin cookie.
+2. Deploy to Vercel and set `APP_SESSION_SECRET` to a long random string (`openssl rand -base64 32`). It encrypts the Garmin cookie, and Connect Garmin refuses to run in production without it.
 3. Open the app, click **Connect Garmin** and paste the key. It is kept only in an encrypted HttpOnly cookie on that device.
    - Optional: set `GARMIN_PERSONAL_API_KEY` on the server as a default key for every visitor (for a private deployment only).
 
