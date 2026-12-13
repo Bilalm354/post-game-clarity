@@ -1,41 +1,71 @@
 # PostGameClarity
 
-Mobile-first dark-mode football telemetry & workload dashboard built for zero-config Garmin `.fit` and `.csv` match data. Matches live locally in your browser via IndexedDB (Dexie), with zero-env-var automatic sync directly from Garmin Connect's official Personal API.
+**▶ Live: [post-game-clarity-alpha.vercel.app](https://post-game-clarity-alpha.vercel.app)** (tap **Load Sample Football Data** to try it without a watch)
 
-## Features
+A mobile-first dashboard for amateur footballers. It turns the Garmin data from your 5-a-side, 8-a-side or 11-a-side matches into clear numbers: how far and how hard you ran, your sprints, your heart-rate zones, a GPS heat map of where you played on the pitch, and whether your training load is rising too fast. Your matches stay in your own browser: no account, no database.
 
-- **Direct Automatic Garmin Sync (v2)**: Connects directly to Garmin Connect's free official Personal API (`personal.connectapi.garmin.com`) right inside the app — click **Connect Garmin** and paste your Personal API key once (stored in an AES-256-GCM encrypted `HttpOnly` cookie on your browser/phone). Automatically pulls new football/soccer `.fit` matches on open (90-day initial backfill, incremental thereafter) while deduplicating against manual uploads.
-- **Zero-Config Manual Upload**: Drag-and-drop or mobile-tap upload for Garmin `.fit` binary files and `.csv` exports (Garmin Connect activity summaries and per-record telemetry streams), plus **Load Sample Football Data** (8 matches across 4 weeks: 4 Tuesday 5-a-side & 4 Thursday 8-a-side — 7 outdoor GPS + 1 indoor no-GPS).
-- **Deterministic Deduplication**: Matches are hashed by UTC start time (minute resolution) + duration (plus `garminActivityId`) so syncing or re-uploading never duplicates and preserves post-match check-ins and format overrides.
-- **Physiological Defaults**:
-  - Baseline Max HR `190 bpm` (auto-lifts to observed peak HR if higher) & Resting HR `55 bpm`
-  - High-Intensity running threshold `> 15 km/h`
-  - Sprint burst detection `> 18 km/h` sustained `>= 2s` with `> 38 km/h` GPS spike filtering
-  - Banister TRIMP (`HR × Duration`, with safe fallback when HR is missing)
-  - 7-day Acute vs 28-day Chronic Workload Ratio (`ACWR`: Low `< 0.8`, Sweet Spot `0.8–1.3`, Spike `> 1.3`, High Risk `> 1.5`)
-- **Analytics & Match Detail (`/matches/[id]`)**:
-  - Overview KPI strip & format filter pills (`All`, `5-a-side`, `8-a-side`, `11-a-side`)
-  - Weekly Volume & Intensity stacked bars, 100% HR Zone Distribution (`Z1–Z5`), and Work Rate (`m/min` vs `Avg HR`) scatter plot
-  - High-DPI Relative Pitch Canvas (`XY Trace` + `Heat` toggle, auto-hidden with an Indoor / No-GPS notice when GPS is absent)
-  - Editable post-match check-in persisted to IndexedDB (`RPE 1–10`, `Leg Freshness 1–5`, `Notes`)
-- **1-Tap AI Coach & Backups**:
-  - AI Coach brief modal exporting the last 4 weeks of deltas, format averages, RPE/leg freshness, and lean JSON (omitting `gpsTrack`)
-  - 1-tap JSON Backup Export, Restore, and Clear All (with confirmation)
+Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Dexie (IndexedDB) · Recharts · fit-file-parser · Vitest · Vercel
 
-## Automatic Garmin Sync Setup (Zero Env Vars Needed)
+## What it does
 
-1. Sign in to Garmin Connect Web and generate a free read-only **Personal API Key** (pick up to 1-year expiry):
-   https://connect.garmin.com/app/settings/personalApiToken
-2. Deploy PostGameClarity to Vercel (no environment variables required) and open the app.
-3. Click **Connect Garmin** in the header and paste your Garmin Personal API key once. It is encrypted into an `HttpOnly` cookie on that device, pulls your last 90 days of football `.fit` matches, and auto-syncs new matches on future visits.
-   - *(Optional)* You can also set `GARMIN_PERSONAL_API_KEY` as a server environment variable if you want a server-wide default key.
+- **Automatic Garmin sync.** Click **Connect Garmin** and paste a free, read-only Garmin Connect Personal API key once. The app pulls your football `.fit` activities from the last 90 days, then only new ones on later visits.
+- **Manual upload.** Drag and drop (or tap to pick) Garmin `.fit` files or `.csv` exports.
+- **Match detail** (`/matches/[id]`): distance, high-intensity running, sprint bursts, work rate, heart-rate zones, and a pitch canvas with an XY trace or heat map. Indoor matches without GPS show a clear notice instead of an empty pitch.
+- **Trends.** Weekly volume and intensity, work rate against average heart rate, filters by match format, and a latest-match summary.
+- **Training load.** 7-day acute vs 28-day chronic workload ratio (ACWR), shown as Low, Sweet Spot, Spike or High Risk.
+- **Post-match check-in.** Effort (RPE 1–10), leg freshness (1–5) and notes.
+- **AI Coach brief.** One tap builds a compact summary of your last four weeks (deltas, per-format averages, check-ins, ACWR) and copies it as a prompt for ChatGPT, Claude or Gemini. No API key and no cost: the work is in choosing and shaping the data so a general model gives useful advice.
+- **Backups.** Export, restore or clear everything as JSON.
 
-## Local Development & Verification
+## How it works
+
+```
+ Garmin Connect Personal API ──► /api/garmin/* (Next.js route handlers)
+   key kept in an AES-256-GCM        │  fetch new football activities, unzip .fit
+   encrypted HttpOnly cookie          ▼
+ manual .fit / .csv upload ──► lib/parsers ──► lib/metrics ──► MatchRecord
+                                                   │
+                     lib/dedup (start minute + duration + Garmin activity id)
+                                                   ▼
+                                  IndexedDB in the browser (Dexie)
+                                                   │
+               lib/insights, lib/acwr, lib/aiPrompt ──► dashboard, charts, AI brief
+```
+
+**Local-first.** Match data never leaves the device, except when the server fetches it from Garmin for you. There is no user database to secure or pay for.
+
+**Deterministic deduplication.** A match is identified by its UTC start time (to the minute), its duration and its Garmin activity id, so syncing and re-uploading never create duplicates or overwrite your check-ins and format overrides.
+
+**Sports-science defaults in pure, tested functions.**
+- Max HR 190 bpm (raised to the highest HR seen) and resting HR 55 bpm.
+- High-intensity running above 15 km/h; a sprint is above 18 km/h for at least 2 s; GPS spikes above 38 km/h are ignored.
+- Banister TRIMP for training load, with a fallback when heart rate is missing.
+- ACWR bands: Low < 0.8, Sweet Spot 0.8–1.3, Spike > 1.3, High Risk > 1.5.
+
+**Tests.** Vitest covers the parsers, metrics, ACWR, insights, deduplication, the Garmin client and the AI prompt builder (`src/lib/__tests__`).
+
+## Garmin sync setup
+
+1. In Garmin Connect on the web, create a free read-only **Personal API key** (up to one year expiry): <https://connect.garmin.com/app/settings/personalApiToken>.
+2. Deploy to Vercel. Recommended: set `APP_SESSION_SECRET` to a long random string. It is the secret that encrypts the Garmin cookie.
+3. Open the app, click **Connect Garmin** and paste the key. It is kept only in an encrypted HttpOnly cookie on that device.
+   - Optional: set `GARMIN_PERSONAL_API_KEY` on the server as a default key for every visitor (for a private deployment only).
+
+## Develop
 
 ```bash
 npm install
-npm run dev    # Start local dev server
+npm run dev    # http://localhost:3000
 npm test       # Vitest unit tests
-npm run lint   # ESLint
-npm run build  # Production Next.js build
+npm run lint
+npm run build
+```
+
+## Project layout
+
+```
+src/app/           pages (dashboard, /matches/[id]) and /api/garmin/* route handlers
+src/components/    dashboard, match detail, charts, pitch canvas, modals
+src/lib/           parsers, metrics, acwr, insights, dedup, aiPrompt, garmin client, Dexie db
+src/lib/__tests__  Vitest unit tests
 ```
