@@ -1,3 +1,39 @@
+# AGENTS.md
+
+**PostGameClarity**: a mobile-first, local-first football performance dashboard for amateur players. Syncs Garmin football matches (or `.fit`/`.csv` uploads) into distance, sprints, HR zones, a pitch heat map and training load. Match data lives in the browser (Dexie/IndexedDB); there is no user database. README.md is the user/recruiter-facing overview.
+
+**Keep this file current.** When a change makes anything here wrong or incomplete, update it in the same commit. Plans and tickets go in `docs/`.
+
+## Commands
+
+```bash
+npm install
+npm run dev     # http://localhost:3000
+npm test        # Vitest (src/lib/__tests__)
+npm run lint
+npm run build
+```
+
+Run test, lint and build before every push.
+
+## Layout
+
+- `src/app/`: pages (dashboard, `/matches/[id]`) and `/api/garmin/*` route handlers (connect, sync, status, lock)
+- `src/components/`: dashboard, match detail, charts, pitch canvas, modals
+- `src/lib/`: parsers (`fit`, `csv`), metrics, acwr, insights, dedup, aiPrompt, backup, Dexie `db`, `garmin/` client
+- `src/lib/__tests__/`: unit tests. New behaviour needs a test; a bug fix needs a test that fails without it.
+
+## Rules
+
+- Sports-science defaults (max/resting HR, sprint and HIR thresholds, ACWR bands) live in `src/lib/constants.ts` and are used by the tested functions in `src/lib/metrics.ts` and `src/lib/acwr.ts`. Run the tests after changing them.
+- Dedup key is UTC start minute + duration + Garmin activity id. Do not change it without a migration: it protects user check-ins and overrides.
+- Secrets: `APP_SESSION_SECRET` (required in production; encrypts the Garmin key cookie, AES-256-GCM) and optional `GARMIN_PERSONAL_API_KEY`. Never log, commit or echo values. Garmin keys stay in the encrypted HttpOnly cookie only.
+- Keep personal match data, `.fit` files and exports out of git.
+
+## Deploy
+
+Vercel builds `main` to production at https://post-game-clarity-alpha.vercel.app; other branches get preview URLs. Squash-merge via PR once test, lint and build pass and the preview has been checked. End finished work with the preview or production link.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
