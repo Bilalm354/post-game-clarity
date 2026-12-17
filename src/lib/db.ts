@@ -22,17 +22,58 @@ export const db = new PostGameClarityDB();
 export interface UpsertResult {
   added: number;
   skipped: number;
+  updated: number;
+}
+
+function buildEnrichmentPatch(
+  existing: MatchRecord,
+  incoming: MatchRecord
+): Partial<MatchRecord> | null {
+  const patch: Partial<MatchRecord> = {};
+  let hasChanges = false;
+
+  if (incoming.garminActivityId && !existing.garminActivityId) {
+    patch.garminActivityId = incoming.garminActivityId;
+    hasChanges = true;
+  }
+
+  if (incoming.pacing && !existing.pacing) {
+    patch.pacing = incoming.pacing;
+    hasChanges = true;
+  }
+
+  const existingHasHalves = existing.gpsTrack.some((p) => p.half != null);
+  const incomingHasHalves = incoming.gpsTrack.some((p) => p.half != null);
+  if (
+    incoming.hasGps &&
+    incoming.gpsTrack.length >= 10 &&
+    !existingHasHalves &&
+    incomingHasHalves
+  ) {
+    patch.gpsTrack = incoming.gpsTrack;
+    hasChanges = true;
+  }
+
+  if (incoming.pitchFootprint && !existing.pitchFootprint) {
+    patch.pitchFootprint = incoming.pitchFootprint;
+    hasChanges = true;
+  }
+
+  return hasChanges ? patch : null;
 }
 
 export async function upsertMatchesDedup(
-  incoming: MatchRecord[]
+  incoming: MatchRecord[],
+  options?: { enrichExisting?: boolean }
 ): Promise<UpsertResult> {
   if (incoming.length === 0) {
-    return { added: 0, skipped: 0 };
+    return { added: 0, skipped: 0, updated: 0 };
   }
 
   let added = 0;
   let skipped = 0;
+  let updated = 0;
+  const enrichExisting = options?.enrichExisting ?? false;
 
   await db.transaction('rw', db.matches, async () => {
     const uniqueIncoming = new Map<string, MatchRecord>();
@@ -63,7 +104,14 @@ export async function upsertMatchesDedup(
     for (const [id, match] of uniqueIncoming.entries()) {
       const existingById = await db.matches.get(id);
       if (existingById) {
-        if (match.garminActivityId && !existingById.garminActivityId) {
+        if (enrichExisting) {
+          const patch = buildEnrichmentPatch(existingById, match);
+          if (patch) {
+            await db.matches.update(existingById.id, patch);
+            updated += 1;
+            continue;
+          }
+        } else if (match.garminActivityId && !existingById.garminActivityId) {
           await db.matches.update(id, {
             garminActivityId: match.garminActivityId,
           });
@@ -78,6 +126,14 @@ export async function upsertMatchesDedup(
           .equals(match.garminActivityId)
           .first();
         if (existingByGarmin) {
+          if (enrichExisting) {
+            const patch = buildEnrichmentPatch(existingByGarmin, match);
+            if (patch) {
+              await db.matches.update(existingByGarmin.id, patch);
+              updated += 1;
+              continue;
+            }
+          }
           skipped += 1;
           continue;
         }
@@ -88,14 +144,14 @@ export async function upsertMatchesDedup(
     }
   });
 
-  return { added, skipped };
+  return { added, skipped, updated };
 }
 
 export async function restoreMatchesFromBackup(
   incoming: MatchRecord[]
 ): Promise<UpsertResult> {
   if (incoming.length === 0) {
-    return { added: 0, skipped: 0 };
+    return { added: 0, skipped: 0, updated: 0 };
   }
 
   let added = 0;
@@ -128,7 +184,7 @@ export async function restoreMatchesFromBackup(
     }
   });
 
-  return { added, skipped };
+  return { added, skipped, updated: 0 };
 }
 
 export async function clearSampleMatches(): Promise<number> {

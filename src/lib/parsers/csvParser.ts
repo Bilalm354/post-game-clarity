@@ -1,5 +1,5 @@
 import Papa from 'papaparse';
-import { GPS_SPIKE_SPEED_KMH } from '../constants';
+import { GPS_SPIKE_SPEED_KMH, PACING_MIN_SPAN_SEC } from '../constants';
 import { computeMatchMetrics } from '../metrics';
 import type { GpsPoint, MatchRecord, TelemetrySample } from '../types';
 
@@ -295,7 +295,7 @@ function parseTelemetryRecordsCsv(
   let baseMs: number | null = null;
 
   const samples: TelemetrySample[] = [];
-  const gpsTrack: GpsPoint[] = [];
+  const rawGpsPoints: Array<GpsPoint & { tsSec: number }> = [];
 
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i];
@@ -339,10 +339,11 @@ function parseTelemetryRecordsCsv(
       (Math.abs(lat) > 0.001 || Math.abs(lon) > 0.001) &&
       (speedKmh == null || speedKmh <= GPS_SPIKE_SPEED_KMH)
     ) {
-      gpsTrack.push({
+      rawGpsPoints.push({
         lat,
         lon,
         speedKmh: speedKmh != null ? Math.round(speedKmh * 10) / 10 : 0,
+        tsSec: timestampSec,
       });
     }
 
@@ -358,6 +359,38 @@ function parseTelemetryRecordsCsv(
 
   if (samples.length === 0) {
     return [];
+  }
+
+  let gpsTrack: GpsPoint[];
+  if (rawGpsPoints.length >= 2) {
+    let minTs = rawGpsPoints[0].tsSec;
+    let maxTs = rawGpsPoints[0].tsSec;
+    for (const pt of rawGpsPoints) {
+      if (pt.tsSec < minTs) minTs = pt.tsSec;
+      if (pt.tsSec > maxTs) maxTs = pt.tsSec;
+    }
+    const spanSec = maxTs - minTs;
+    if (spanSec >= PACING_MIN_SPAN_SEC) {
+      const halfSplitSec = minTs + spanSec / 2;
+      gpsTrack = rawGpsPoints.map(({ lat, lon, speedKmh, tsSec }) => ({
+        lat,
+        lon,
+        speedKmh,
+        half: tsSec < halfSplitSec ? 1 : 2,
+      }));
+    } else {
+      gpsTrack = rawGpsPoints.map(({ lat, lon, speedKmh }) => ({
+        lat,
+        lon,
+        speedKmh,
+      }));
+    }
+  } else {
+    gpsTrack = rawGpsPoints.map(({ lat, lon, speedKmh }) => ({
+      lat,
+      lon,
+      speedKmh,
+    }));
   }
 
   const startTime = baseDate ?? new Date();

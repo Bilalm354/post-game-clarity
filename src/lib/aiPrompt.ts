@@ -1,6 +1,6 @@
 import { calculateACWR } from './acwr';
 import { MATCH_FORMATS } from './constants';
-import type { MatchFormat, MatchRecord } from './types';
+import type { FadeSeverity, MatchFormat, MatchRecord } from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -8,7 +8,21 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-export type LeanMatchSummary = Omit<MatchRecord, 'gpsTrack' | 'importedAt'>;
+export interface LeanPacingSummary {
+  workRateChangePct: number | null;
+  hrDriftBpm: number | null;
+  efficiencyChangePct: number | null;
+  fadeStartMin: number | null;
+  fadeSeverity: FadeSeverity;
+  peak5MinWorkRate: number | null;
+}
+
+export type LeanMatchSummary = Omit<
+  MatchRecord,
+  'gpsTrack' | 'importedAt' | 'pacing'
+> & {
+  pacingSummary?: LeanPacingSummary;
+};
 
 export interface FormatAverageSummary {
   format: MatchFormat;
@@ -204,13 +218,29 @@ export function buildAiCoachPrompt(
       notes: m.checkIn.notes.trim(),
     }));
 
-  // Explicitly strip gpsTrack and importedAt so payload stays lean
+  // Explicitly strip gpsTrack, importedAt, and raw pacing bins so payload stays lean
   const leanMatches: LeanMatchSummary[] = windowMatches.map((match) => {
-    const { gpsTrack: _omittedGpsTrack, importedAt: _omittedImportedAt, ...rest } =
-      match;
+    const {
+      gpsTrack: _omittedGpsTrack,
+      importedAt: _omittedImportedAt,
+      pacing,
+      ...rest
+    } = match;
     void _omittedGpsTrack;
     void _omittedImportedAt;
-    return rest;
+    return pacing
+      ? {
+          ...rest,
+          pacingSummary: {
+            workRateChangePct: pacing.workRateChangePct,
+            hrDriftBpm: pacing.hrDriftBpm,
+            efficiencyChangePct: pacing.efficiencyChangePct,
+            fadeStartMin: pacing.fadeStartMin,
+            fadeSeverity: pacing.fadeSeverity,
+            peak5MinWorkRate: pacing.peak5Min?.workRateMPerMin ?? null,
+          },
+        }
+      : rest;
   });
 
   const payload: AiCoachPayload = {

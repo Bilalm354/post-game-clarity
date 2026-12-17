@@ -39,6 +39,13 @@ function getMostRecentWeekdayUtc(
   return d;
 }
 
+type SamplePacingProfile =
+  | 'heavy_fade'
+  | 'moderate_fade'
+  | 'steady'
+  | 'strong_finish'
+  | 'indoor_hr';
+
 interface SampleMatchSpec {
   weekOffset: number; // 0 = most recent week, 3 = 3 weeks earlier
   weekday: 'tue' | 'thu';
@@ -50,6 +57,7 @@ interface SampleMatchSpec {
   peakHr: number;
   baseSpeedKmh: number;
   sprintBurstCount: number;
+  pacingProfile: SamplePacingProfile;
   seed: number;
   checkIn: MatchCheckIn;
 }
@@ -66,6 +74,7 @@ const SAMPLE_SPECS: SampleMatchSpec[] = [
     peakHr: 184,
     baseSpeedKmh: 6.8,
     sprintBurstCount: 7,
+    pacingProfile: 'strong_finish',
     seed: 101,
     checkIn: {
       rpe: 7,
@@ -84,6 +93,7 @@ const SAMPLE_SPECS: SampleMatchSpec[] = [
     peakHr: 182,
     baseSpeedKmh: 7.1,
     sprintBurstCount: 10,
+    pacingProfile: 'steady',
     seed: 202,
     checkIn: {
       rpe: 7,
@@ -102,6 +112,7 @@ const SAMPLE_SPECS: SampleMatchSpec[] = [
     peakHr: 186,
     baseSpeedKmh: 7.0,
     sprintBurstCount: 8,
+    pacingProfile: 'steady',
     seed: 303,
     checkIn: {
       rpe: 8,
@@ -120,6 +131,7 @@ const SAMPLE_SPECS: SampleMatchSpec[] = [
     peakHr: 188,
     baseSpeedKmh: 7.4,
     sprintBurstCount: 12,
+    pacingProfile: 'moderate_fade',
     seed: 404,
     checkIn: {
       rpe: 8,
@@ -138,6 +150,7 @@ const SAMPLE_SPECS: SampleMatchSpec[] = [
     peakHr: 191, // Observed peak HR > 190 default baseline
     baseSpeedKmh: 0,
     sprintBurstCount: 0,
+    pacingProfile: 'indoor_hr',
     seed: 505,
     checkIn: {
       rpe: 9,
@@ -156,6 +169,7 @@ const SAMPLE_SPECS: SampleMatchSpec[] = [
     peakHr: 187,
     baseSpeedKmh: 7.3,
     sprintBurstCount: 11,
+    pacingProfile: 'strong_finish',
     seed: 606,
     checkIn: {
       rpe: 8,
@@ -174,6 +188,7 @@ const SAMPLE_SPECS: SampleMatchSpec[] = [
     peakHr: 185,
     baseSpeedKmh: 7.2,
     sprintBurstCount: 9,
+    pacingProfile: 'steady',
     seed: 707,
     checkIn: {
       rpe: 7,
@@ -192,14 +207,48 @@ const SAMPLE_SPECS: SampleMatchSpec[] = [
     peakHr: 189,
     baseSpeedKmh: 7.6,
     sprintBurstCount: 14,
+    pacingProfile: 'heavy_fade',
     seed: 808,
     checkIn: {
       rpe: 8,
       legFreshness: 3,
-      notes: 'High pressing intensity all match; hamstrings slightly tight post-game.',
+      notes: 'Went hard early pressing high; legs faded after 40 min and hamstrings felt tight late.',
     },
   },
 ];
+
+function downsampleSampleTrack(points: GpsPoint[], maxPoints = 480): GpsPoint[] {
+  if (points.length <= maxPoints) return points;
+  const result: GpsPoint[] = [];
+  const step = (points.length - 1) / (maxPoints - 1);
+  for (let i = 0; i < maxPoints; i += 1) {
+    result.push(points[Math.round(i * step)]);
+  }
+  return result;
+}
+
+function getPacingFactor(profile: SamplePacingProfile, progress: number): number {
+  switch (profile) {
+    case 'heavy_fade':
+      if (progress < 0.28) return 1.18;
+      if (progress < 0.5) return 1.08;
+      if (progress < 0.58) return 0.94;
+      if (progress < 0.78) return 0.8;
+      return 0.74;
+    case 'moderate_fade':
+      if (progress < 0.5) return 1.04;
+      if (progress < 0.68) return 0.98;
+      return 0.86;
+    case 'strong_finish':
+      if (progress < 0.5) return 0.92;
+      if (progress < 0.72) return 1.03;
+      return 1.14;
+    case 'steady':
+    case 'indoor_hr':
+    default:
+      return 1.0;
+  }
+}
 
 function buildRealisticTelemetry(spec: SampleMatchSpec): {
   samples: TelemetrySample[];
@@ -210,11 +259,21 @@ function buildRealisticTelemetry(spec: SampleMatchSpec): {
   const stepSec = 2; // 0.5 Hz sampling keeps data lean & fast
   const totalSamples = Math.floor(totalSec / stepSec);
 
-  // Schedule deterministic sprint bursts (>= 4s each = >= 2 samples) across the match
+  // Schedule deterministic sprint bursts (>= 4s each = >= 2 samples) shaped by pacing profile
   const sprintWindows = new Set<number>();
   for (let b = 0; b < spec.sprintBurstCount; b += 1) {
-    const center = Math.floor(
-      ((b + 0.5) / Math.max(1, spec.sprintBurstCount)) * totalSamples
+    const rawFrac = (b + 0.5) / Math.max(1, spec.sprintBurstCount);
+    let warpedFrac = rawFrac;
+    if (spec.pacingProfile === 'heavy_fade') {
+      // Cluster sprints earlier in the match
+      warpedFrac = Math.pow(rawFrac, 1.35) * 0.9;
+    } else if (spec.pacingProfile === 'strong_finish') {
+      // Save extra sprints for the second half
+      warpedFrac = 0.08 + Math.pow(rawFrac, 0.78) * 0.9;
+    }
+    const center = Math.min(
+      totalSamples - 4,
+      Math.max(2, Math.floor(warpedFrac * totalSamples))
     );
     sprintWindows.add(center);
     sprintWindows.add(center + 1);
@@ -229,7 +288,7 @@ function buildRealisticTelemetry(spec: SampleMatchSpec): {
   const angleRad = 0.28;
 
   const samples: TelemetrySample[] = [];
-  const gpsTrack: GpsPoint[] = [];
+  const rawGpsTrack: GpsPoint[] = [];
 
   // Stateful box-to-box football movement
   let px = 0;
@@ -238,6 +297,7 @@ function buildRealisticTelemetry(spec: SampleMatchSpec): {
   for (let i = 0; i < totalSamples; i += 1) {
     const tSec = i * stepSec;
     const progress = i / totalSamples;
+    const half: 1 | 2 = tSec < totalSec / 2 ? 1 : 2;
 
     // Heart rate warmup curve + interval oscillations + late drift
     const warmup = Math.min(1, progress / 0.12);
@@ -246,11 +306,19 @@ function buildRealisticTelemetry(spec: SampleMatchSpec): {
       Math.cos(progress * Math.PI * 5) * 6;
     const isSprint = spec.hasGps && sprintWindows.has(i);
     const sprintHrBump = isSprint ? 11 : 0;
+    const profileHrDrift =
+      spec.pacingProfile === 'heavy_fade'
+        ? progress * 12
+        : spec.pacingProfile === 'indoor_hr'
+        ? progress * 11
+        : spec.pacingProfile === 'strong_finish'
+        ? progress * 8
+        : progress * 5;
     const rawHr =
       105 +
       warmup * (spec.baseAvgHr - 105) +
       wave +
-      progress * 6 +
+      profileHrDrift +
       sprintHrBump +
       (rand() - 0.5) * 4;
     const hr = Math.round(
@@ -268,27 +336,30 @@ function buildRealisticTelemetry(spec: SampleMatchSpec): {
       continue;
     }
 
+    const pacingFactor = getPacingFactor(spec.pacingProfile, progress);
     let speedKmh: number;
     if (isSprint) {
-      speedKmh = 18.8 + rand() * 4.8; // 18.8 - 23.6 km/h (> 18 km/h sustained)
+      speedKmh = (18.8 + rand() * 4.8) * (pacingFactor >= 1 ? 1.02 : 0.97);
     } else {
       const surge = Math.sin(progress * Math.PI * 18 + rand() * 0.4);
-      if (surge > 0.8) {
-        speedKmh = 15.2 + rand() * 2.5; // High-intensity > 15 - 17.7 km/h
-      } else if (surge > 0.42) {
-        speedKmh = 11.2 + rand() * 3.2; // Steady run 11.2 - 14.4 km/h
+      if (surge > 0.78) {
+        speedKmh = (15.2 + rand() * 2.5) * pacingFactor;
+      } else if (surge > 0.4) {
+        speedKmh = (11.2 + rand() * 3.2) * pacingFactor;
       } else if (surge > -0.1) {
-        speedKmh = 6.2 + rand() * 3.4; // Jog 6.2 - 9.6 km/h
+        speedKmh = (6.2 + rand() * 3.4) * pacingFactor;
       } else {
-        speedKmh = 1.8 + rand() * 2.8; // Walk/positional reset 1.8 - 4.6 km/h
+        speedKmh = (2.0 + rand() * 2.8) * Math.max(0.85, pacingFactor);
       }
     }
-    speedKmh = Math.round(speedKmh * 10) / 10;
+    speedKmh = Math.round(Math.min(26.5, Math.max(1.2, speedKmh)) * 10) / 10;
 
-    // Football movement focused around central channels and penalty boxes
+    // Football movement with subtle 1st vs 2nd half pitch bias (simulates switching ends)
+    const halfBiasX = half === 1 ? -0.16 : 0.16;
     const targetX =
-      Math.sin(progress * Math.PI * 10 + spec.seed * 0.1) * 0.78 +
-      (rand() - 0.5) * 0.35;
+      Math.sin(progress * Math.PI * 10 + spec.seed * 0.1) * 0.68 +
+      halfBiasX +
+      (rand() - 0.5) * 0.34;
     const targetY =
       Math.cos(progress * Math.PI * 7 + spec.seed * 0.2) * 0.72 +
       (rand() - 0.5) * 0.42;
@@ -310,11 +381,11 @@ function buildRealisticTelemetry(spec: SampleMatchSpec): {
     });
 
     if (i % 4 === 0 || isSprint) {
-      gpsTrack.push({ lat, lon, speedKmh });
+      rawGpsTrack.push({ lat, lon, speedKmh, half });
     }
   }
 
-  return { samples, gpsTrack: gpsTrack.slice(0, 480) };
+  return { samples, gpsTrack: downsampleSampleTrack(rawGpsTrack, 480) };
 }
 
 /**

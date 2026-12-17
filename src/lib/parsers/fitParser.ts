@@ -1,5 +1,9 @@
 import FitParser, { type ParsedFit } from 'fit-file-parser';
-import { GPS_SPIKE_SPEED_KMH, MAX_GAP_SEC } from '../constants';
+import {
+  GPS_SPIKE_SPEED_KMH,
+  MAX_GAP_SEC,
+  PACING_MIN_SPAN_SEC,
+} from '../constants';
 import { computeMatchMetrics } from '../metrics';
 import type { GpsPoint, MatchRecord, MatchSource, TelemetrySample } from '../types';
 
@@ -139,7 +143,7 @@ export async function parseFitBuffer(
   }
 
   const samples: TelemetrySample[] = [];
-  const rawGpsPoints: GpsPoint[] = [];
+  const rawGpsPoints: Array<GpsPoint & { tsSec: number }> = [];
   let lastValidGps: { lat: number; lon: number; tsSec: number } | null = null;
   let extraSpikesFiltered = 0;
 
@@ -207,6 +211,7 @@ export async function parseFitBuffer(
             speedKmh != null && Number.isFinite(speedKmh)
               ? Math.max(0, Math.round(speedKmh * 10) / 10)
               : 0,
+          tsSec: timestampSec,
         });
         lastValidGps = { lat, lon, tsSec: timestampSec };
       }
@@ -223,7 +228,39 @@ export async function parseFitBuffer(
     });
   }
 
-  const gpsTrack = downsampleTrack(rawGpsPoints, 480);
+  let taggedGpsPoints: GpsPoint[];
+  if (rawGpsPoints.length >= 2) {
+    let minTs = rawGpsPoints[0].tsSec;
+    let maxTs = rawGpsPoints[0].tsSec;
+    for (const pt of rawGpsPoints) {
+      if (pt.tsSec < minTs) minTs = pt.tsSec;
+      if (pt.tsSec > maxTs) maxTs = pt.tsSec;
+    }
+    const spanSec = maxTs - minTs;
+    if (spanSec >= PACING_MIN_SPAN_SEC) {
+      const halfSplitSec = minTs + spanSec / 2;
+      taggedGpsPoints = rawGpsPoints.map(({ lat, lon, speedKmh, tsSec }) => ({
+        lat,
+        lon,
+        speedKmh,
+        half: tsSec < halfSplitSec ? 1 : 2,
+      }));
+    } else {
+      taggedGpsPoints = rawGpsPoints.map(({ lat, lon, speedKmh }) => ({
+        lat,
+        lon,
+        speedKmh,
+      }));
+    }
+  } else {
+    taggedGpsPoints = rawGpsPoints.map(({ lat, lon, speedKmh }) => ({
+      lat,
+      lon,
+      speedKmh,
+    }));
+  }
+
+  const gpsTrack = downsampleTrack(taggedGpsPoints, 480);
 
   const sessionAvgSpeed =
     session?.enhanced_avg_speed ?? session?.avg_speed ?? null;

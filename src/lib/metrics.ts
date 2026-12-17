@@ -8,6 +8,7 @@ import {
   SPRINT_SPEED_KMH,
 } from './constants';
 import { generateMatchId } from './dedup';
+import { computeMatchPacing } from './pacing';
 import type {
   GpsPoint,
   HrZones,
@@ -656,11 +657,14 @@ export function computeMatchMetrics(input: ComputeMatchMetricsInput): MatchRecor
       ? input.totalDistanceOverrideM
       : null;
 
+  let distanceScale = 1;
+
   if (samples.length > 1 && speedMetrics.totalSpeedDistanceM > 0) {
     if (overrideDist != null && gpsSpikesFiltered === 0) {
       const scale = overrideDist / speedMetrics.totalSpeedDistanceM;
       // Use session distance when consistent (within 25%) to align cleanly with Garmin Connect summary
       if (scale >= 0.75 && scale <= 1.25) {
+        distanceScale = scale;
         distanceM = Math.round(overrideDist);
         steadyDistanceM = Math.round(speedMetrics.steadyDistanceM * scale);
         highIntensityDistanceM = Math.max(0, distanceM - steadyDistanceM);
@@ -811,6 +815,7 @@ export function computeMatchMetrics(input: ComputeMatchMetricsInput): MatchRecor
     });
 
   const id = generateMatchId(validStart, durationSec);
+  const pacing = computeMatchPacing(samples, distanceScale);
 
   return {
     id,
@@ -843,6 +848,7 @@ export function computeMatchMetrics(input: ComputeMatchMetricsInput): MatchRecor
     hrZones,
     speedZones,
     gpsTrack,
+    ...(pacing ? { pacing } : {}),
     checkIn: input.checkIn ?? {
       rpe: null,
       legFreshness: null,

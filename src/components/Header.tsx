@@ -22,9 +22,11 @@ interface HeaderProps {
   garminStatus?: GarminSyncStatus | null;
   garminSyncing?: boolean;
   garminSyncLabel?: string | null;
+  missingPacingCount?: number;
   guideOpen?: boolean;
   onToggleGuide?: () => void;
   onGarminAction?: () => void;
+  onRefreshPacing?: () => void;
   onGarminLock?: () => void;
   onOpenAiCoach?: () => void;
   onUploadMatchFiles?: (files: FileList) => void;
@@ -40,9 +42,11 @@ export function Header({
   garminStatus,
   garminSyncing = false,
   garminSyncLabel,
+  missingPacingCount = 0,
   guideOpen = false,
   onToggleGuide,
   onGarminAction,
+  onRefreshPacing,
   onGarminLock,
   onOpenAiCoach,
   onUploadMatchFiles,
@@ -270,6 +274,22 @@ export function Header({
                     >
                       <Database className="h-3.5 w-3.5 text-sky-300" />
                       <span>Load sample matches</span>
+                    </button>
+                  )}
+
+                  {isConnected && missingPacingCount > 0 && onRefreshPacing && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={garminSyncing}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onRefreshPacing();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-100 transition-colors hover:bg-slate-800/80 hover:text-white disabled:opacity-50"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5 text-sky-300" />
+                      <span>Refresh pacing ({missingPacingCount})</span>
                     </button>
                   )}
 
