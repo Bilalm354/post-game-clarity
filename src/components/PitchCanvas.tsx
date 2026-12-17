@@ -13,11 +13,13 @@ interface PitchCanvasProps {
 }
 
 type PitchMode = 'trace' | 'heat';
+type PitchHalfFilter = 'all' | 1 | 2;
 
 interface NormalizedPoint {
   nx: number;
   ny: number;
   speedKmh: number;
+  half?: 1 | 2;
   offPitch?: boolean;
 }
 
@@ -55,6 +57,7 @@ function normalizePitchTrack(gpsTrack: GpsPoint[]): NormalizedPoint[] {
         nx: swapAxes ? clampedY : clampedX,
         ny: swapAxes ? clampedX : clampedY,
         speedKmh: pt.speedKmh,
+        ...(pt.half ? { half: pt.half } : {}),
       };
     });
   }
@@ -128,6 +131,7 @@ function normalizePitchTrack(gpsTrack: GpsPoint[]): NormalizedPoint[] {
       nx: Math.min(1.04, Math.max(-0.04, rawX)),
       ny: Math.min(1.04, Math.max(-0.04, rawY)),
       speedKmh: pt.speedKmh,
+      ...(pt.half ? { half: pt.half } : {}),
       offPitch,
     };
   });
@@ -291,6 +295,7 @@ export function PitchCanvas({
   pitchFootprint,
 }: PitchCanvasProps) {
   const [mode, setMode] = useState<PitchMode>('trace');
+  const [halfFilter, setHalfFilter] = useState<PitchHalfFilter>('all');
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [boxSize, setBoxSize] = useState({ width: 0, height: 0 });
@@ -299,6 +304,20 @@ export function PitchCanvas({
     () => (hasGps ? normalizePitchTrack(gpsTrack) : []),
     [hasGps, gpsTrack]
   );
+
+  const hasHalfTags = useMemo(
+    () =>
+      normalizedPoints.some((p) => p.half === 1) &&
+      normalizedPoints.some((p) => p.half === 2),
+    [normalizedPoints]
+  );
+
+  const effectiveHalfFilter: PitchHalfFilter = hasHalfTags ? halfFilter : 'all';
+
+  const displayPoints = useMemo(() => {
+    if (effectiveHalfFilter === 'all') return normalizedPoints;
+    return normalizedPoints.filter((p) => p.half === effectiveHalfFilter);
+  }, [normalizedPoints, effectiveHalfFilter]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -353,15 +372,19 @@ export function PitchCanvas({
 
     drawPitchMarkings(ctx, padX, padY, pitchW, pitchH);
 
+    if (displayPoints.length < 2) {
+      return;
+    }
+
     if (mode === 'heat') {
-      drawHeatmap(ctx, normalizedPoints, padX, padY, pitchW, pitchH);
+      drawHeatmap(ctx, displayPoints, padX, padY, pitchW, pitchH);
     } else {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      for (let i = 1; i < normalizedPoints.length; i += 1) {
-        const a = normalizedPoints[i - 1];
-        const b = normalizedPoints[i];
+      for (let i = 1; i < displayPoints.length; i += 1) {
+        const a = displayPoints[i - 1];
+        const b = displayPoints[i];
         if (a.offPitch || b.offPitch) continue;
 
         const x1 = padX + a.nx * pitchW;
@@ -388,8 +411,8 @@ export function PitchCanvas({
       }
 
       // Start & End markers (prefer on-pitch points)
-      const inFieldPts = normalizedPoints.filter((p) => !p.offPitch);
-      const markerPts = inFieldPts.length >= 2 ? inFieldPts : normalizedPoints;
+      const inFieldPts = displayPoints.filter((p) => !p.offPitch);
+      const markerPts = inFieldPts.length >= 2 ? inFieldPts : displayPoints;
       const first = markerPts[0];
       const last = markerPts[markerPts.length - 1];
 
@@ -403,7 +426,7 @@ export function PitchCanvas({
       ctx.arc(padX + last.nx * pitchW, padY + last.ny * pitchH, 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, [hasGps, normalizedPoints, boxSize, mode]);
+  }, [hasGps, normalizedPoints.length, displayPoints, boxSize, mode]);
 
   // Auto-hidden with clean Indoor / No GPS notice when GPS is absent
   if (!hasGps || normalizedPoints.length < 2) {
@@ -456,37 +479,72 @@ export function PitchCanvas({
           </p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Pitch visualization mode"
-          className="inline-flex rounded-xl border border-slate-300/30 bg-[#0a101b] p-1"
-        >
-          <button
-            type="button"
-            onClick={() => setMode('trace')}
-            aria-pressed={mode === 'trace'}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              mode === 'trace'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-200 hover:text-white'
-            }`}
+        <div className="flex flex-wrap items-center gap-2">
+          {hasHalfTags && (
+            <div
+              role="group"
+              aria-label="Match half filter"
+              className="inline-flex rounded-xl border border-slate-300/30 bg-[#0a101b] p-1"
+            >
+              {(
+                [
+                  { value: 'all', label: 'Full' },
+                  { value: 1, label: '1st Half' },
+                  { value: 2, label: '2nd Half' },
+                ] as const
+              ).map((opt) => {
+                const active = effectiveHalfFilter === opt.value;
+                return (
+                  <button
+                    key={String(opt.value)}
+                    type="button"
+                    onClick={() => setHalfFilter(opt.value)}
+                    aria-pressed={active}
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-sky-500/25 text-sky-100 ring-1 ring-sky-400/50'
+                        : 'text-slate-200 hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            role="group"
+            aria-label="Pitch visualization mode"
+            className="inline-flex rounded-xl border border-slate-300/30 bg-[#0a101b] p-1"
           >
-            <Route className="h-3.5 w-3.5" />
-            <span>Run Path</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('heat')}
-            aria-pressed={mode === 'heat'}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              mode === 'heat'
-                ? 'bg-blue-600 text-white'
-                : 'text-slate-200 hover:text-white'
-            }`}
-          >
-            <Flame className="h-3.5 w-3.5" />
-            <span>Heatmap</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setMode('trace')}
+              aria-pressed={mode === 'trace'}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                mode === 'trace'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              <Route className="h-3.5 w-3.5" />
+              <span>Run Path</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('heat')}
+              aria-pressed={mode === 'heat'}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                mode === 'heat'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-200 hover:text-white'
+              }`}
+            >
+              <Flame className="h-3.5 w-3.5" />
+              <span>Heatmap</span>
+            </button>
+          </div>
         </div>
       </div>
 

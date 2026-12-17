@@ -107,6 +107,62 @@ describe('FIT binary parser', () => {
     expect(match.hasHr).toBe(true);
     expect(match.trimp).toBeGreaterThan(0);
   });
+
+  it('computes 5-minute pacing profile and half-tagged GPS track for a 40-min FIT match', async () => {
+    const encoder = new FitEncoder();
+    const start = new Date('2026-12-03T19:00:00Z');
+    const startFitSec = FitEncoder.toFitTimestamp(start);
+
+    encoder.writeMessage(0, [
+      { number: 0, size: 1, baseType: FitBaseType.Enum, value: 4 },
+      { number: 1, size: 2, baseType: FitBaseType.Uint16, value: 1 },
+    ]);
+
+    // 40 min at 10s intervals (241 records, within MAX_GAP_SEC = 15s)
+    for (let i = 0; i <= 240; i += 1) {
+      const tSec = i * 10;
+      const speedKmh = i < 120 ? 7.8 : 5.4;
+      const hr = i < 120 ? 155 : 164;
+      const mpsScaled = Math.round((speedKmh / 3.6) * 1000);
+      encoder.writeMessage(20, [
+        { number: 253, size: 4, baseType: FitBaseType.Uint32, value: startFitSec + tSec },
+        {
+          number: 0,
+          size: 4,
+          baseType: FitBaseType.Sint32,
+          value: degToSemicircles(51.519 + Math.sin(i * 0.1) * 0.0002),
+        },
+        {
+          number: 1,
+          size: 4,
+          baseType: FitBaseType.Sint32,
+          value: degToSemicircles(-0.075 + Math.cos(i * 0.1) * 0.0002),
+        },
+        { number: 3, size: 1, baseType: FitBaseType.Uint8, value: hr },
+        { number: 6, size: 2, baseType: FitBaseType.Uint16, value: mpsScaled },
+      ]);
+    }
+
+    encoder.writeMessage(18, [
+      { number: 253, size: 4, baseType: FitBaseType.Uint32, value: startFitSec + 2400 },
+      { number: 2, size: 4, baseType: FitBaseType.Uint32, value: startFitSec },
+      { number: 5, size: 1, baseType: FitBaseType.Enum, value: 11 },
+      { number: 7, size: 4, baseType: FitBaseType.Uint32, value: 2400 * 1000 },
+      { number: 8, size: 4, baseType: FitBaseType.Uint32, value: 2400 * 1000 },
+      { number: 16, size: 1, baseType: FitBaseType.Uint8, value: 160 },
+      { number: 17, size: 1, baseType: FitBaseType.Uint8, value: 178 },
+    ]);
+
+    const match = await parseFitBuffer(encoder.close(), 'Thursday_8v8.fit');
+    expect(match.pacing).toBeDefined();
+    expect(match.pacing!.bins).toHaveLength(8);
+    expect(match.pacing!.firstHalf.workRateMPerMin).toBeGreaterThan(
+      match.pacing!.secondHalf.workRateMPerMin
+    );
+    expect(match.pacing!.hrDriftBpm).toBeGreaterThan(0);
+    expect(match.gpsTrack.some((pt) => pt.half === 1)).toBe(true);
+    expect(match.gpsTrack.some((pt) => pt.half === 2)).toBe(true);
+  });
 });
 
 describe('CSV parser (Garmin summary & per-record telemetry)', () => {

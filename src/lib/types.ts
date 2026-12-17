@@ -8,6 +8,60 @@ export interface GpsPoint {
   lat: number;
   lon: number;
   speedKmh: number;
+  half?: 1 | 2;
+}
+
+export interface PacingBin {
+  minuteStart: number;
+  minuteEnd: number;
+  half: 1 | 2;
+  durationSec: number;
+  distanceM: number;
+  workRateMPerMin: number;
+  highIntensityM: number;
+  sprintBursts: number;
+  avgHr: number | null;
+  isFadeBin?: boolean;
+}
+
+export interface HalfSplitMetrics {
+  durationSec: number;
+  distanceM: number;
+  workRateMPerMin: number;
+  highIntensityM: number;
+  sprintBursts: number;
+  avgHr: number | null;
+}
+
+export interface PeakSpellSummary {
+  minuteStart: number;
+  minuteEnd: number;
+  workRateMPerMin: number;
+  distanceM: number;
+  highIntensityM: number;
+  sprintBursts: number;
+  avgHr: number | null;
+}
+
+export type FadeSeverity =
+  | 'strong_finish'
+  | 'steady'
+  | 'moderate_fade'
+  | 'heavy_fade'
+  | 'insufficient';
+
+export interface MatchPacingProfile {
+  binMinutes: number;
+  bins: PacingBin[];
+  firstHalf: HalfSplitMetrics;
+  secondHalf: HalfSplitMetrics;
+  workRateChangePct: number | null;
+  hrDriftBpm: number | null;
+  efficiencyChangePct: number | null;
+  peak5Min: PeakSpellSummary | null;
+  fadeStartMin: number | null;
+  fadeSeverity: FadeSeverity;
+  verdict: string;
 }
 
 export interface HrZoneSeconds {
@@ -87,6 +141,7 @@ export interface MatchRecord {
   hrZones: HrZones;
   speedZones: SpeedZones;
   gpsTrack: GpsPoint[];
+  pacing?: MatchPacingProfile;
   checkIn: MatchCheckIn;
   importedAt: string;
 }

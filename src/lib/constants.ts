@@ -9,6 +9,11 @@ export const SPRINT_MIN_DURATION_SEC = 2; // sustained >= 2s
 export const GPS_SPIKE_SPEED_KMH = 38; // strictly > 38 km/h filtered as GPS spikes
 export const MAX_GAP_SEC = 15; // pause/gap threshold breaking sprint continuity
 
+export const PACING_BIN_SEC = 300; // 5-minute pacing blocks
+export const PACING_MIN_SPAN_SEC = 600; // require >= 10 min of recorded telemetry
+export const FADE_MIN_DURATION_SEC = 1200; // require >= 20 min for half/fade verdict
+export const FADE_WORK_RATE_DROP_PCT = 15; // >= 15% drop vs 1st half baseline
+
 export const ACWR_THRESHOLDS = {
   lowMax: 0.8,
   sweetSpotMax: 1.3,

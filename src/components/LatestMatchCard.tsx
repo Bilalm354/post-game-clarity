@@ -23,6 +23,33 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
   const hasCheckIn =
     match.checkIn.rpe != null || match.checkIn.legFreshness != null;
 
+  const pacing = match.pacing;
+  const pacingChangePct = pacing?.workRateChangePct;
+  const pacingBadge =
+    pacing && pacingChangePct != null
+      ? pacing.fadeSeverity === 'strong_finish'
+        ? {
+            label: `Strong finish +${pacingChangePct}%`,
+            cls: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
+          }
+        : pacing.fadeSeverity === 'heavy_fade' ||
+          pacing.fadeSeverity === 'moderate_fade'
+        ? {
+            label:
+              pacing.fadeStartMin != null
+                ? `Faded min ${pacing.fadeStartMin} (${pacingChangePct}%)`
+                : `2nd half ${pacingChangePct}%`,
+            cls:
+              pacing.fadeSeverity === 'heavy_fade'
+                ? 'border-red-400/50 bg-red-500/20 text-red-200'
+                : 'border-amber-400/50 bg-amber-500/20 text-amber-200',
+          }
+        : {
+            label: 'Even pacing',
+            cls: 'border-sky-400/45 bg-sky-500/15 text-sky-200',
+          }
+      : null;
+
   return (
     <section
       aria-label="Latest match spotlight"
@@ -44,6 +71,13 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
                 {match.pitchFootprint.lengthM}×{match.pitchFootprint.widthM}m
               </span>
             )}
+            {pacingBadge && (
+              <span
+                className={`telemetry-num rounded-full border px-2 py-0.5 text-[11px] font-semibold ${pacingBadge.cls}`}
+              >
+                {pacingBadge.label}
+              </span>
+            )}
             {match.source === 'sample' && (
               <span className="rounded-full border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
                 Sample
@@ -62,7 +96,7 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
           href={`/matches/${encodeURIComponent(match.id)}`}
           className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-sky-400/40 bg-[#0a101b] px-3 py-1.5 text-xs font-medium text-sky-300 transition-colors hover:border-sky-300 hover:text-sky-200 sm:self-center"
         >
-          <span>View Pitch Map &amp; Notes</span>
+          <span>View Pacing, Map &amp; Notes</span>
           <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>

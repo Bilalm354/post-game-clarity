@@ -22,11 +22,28 @@ describe('generateSampleMatches dataset', () => {
 
     // Deterministic IDs across repeated calls
     expect(first.map((m) => m.id)).toEqual(second.map((m) => m.id));
+
+    // Pacing profiles and half-tagged GPS tracks
+    expect(first.every((m) => m.pacing != null)).toBe(true);
+    expect(first[0].pacing?.fadeSeverity).toBe('heavy_fade');
+    expect(first[0].pacing?.fadeStartMin).not.toBeNull();
+    expect(
+      first.some((m) => m.pacing?.fadeSeverity === 'strong_finish')
+    ).toBe(true);
+
+    const gpsMatches = first.filter((m) => m.hasGps);
+    expect(
+      gpsMatches.every(
+        (m) =>
+          m.gpsTrack.some((pt) => pt.half === 1) &&
+          m.gpsTrack.some((pt) => pt.half === 2)
+      )
+    ).toBe(true);
   });
 });
 
 describe('buildAiCoachPrompt', () => {
-  it('exports 4-week deltas, format averages, RPE/leg freshness, and strictly omits gpsTrack', () => {
+  it('exports 4-week deltas, format averages, RPE/leg freshness, and strictly omits gpsTrack and raw pacing bins', () => {
     const ref = new Date('2026-12-07T20:00:00Z');
     const matches = generateSampleMatches(ref);
 
@@ -41,11 +58,15 @@ describe('buildAiCoachPrompt', () => {
     expect(result.payload.subjectiveCheckIn.avgRpe).toBeGreaterThan(0);
     expect(result.payload.subjectiveCheckIn.avgLegFreshness).toBeGreaterThan(0);
 
-    // Verify gpsTrack is completely stripped from every match and from promptText JSON
+    // Verify gpsTrack and raw pacing bins are stripped while compact pacingSummary is kept
     for (const m of result.payload.matches) {
       expect('gpsTrack' in m).toBe(false);
+      expect('pacing' in m).toBe(false);
+      expect(m.pacingSummary).toBeDefined();
     }
     expect(result.promptText).not.toContain('"gpsTrack"');
+    expect(result.promptText).not.toContain('"bins"');
+    expect(result.promptText).toContain('"pacingSummary"');
     expect(result.promptText).toContain('ACWR');
     expect(result.promptText).toContain('Format Averages');
     expect(result.promptText).toContain('Subjective Readiness');
