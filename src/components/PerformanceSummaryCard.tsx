@@ -1,10 +1,19 @@
 'use client';
 
-import { Activity, CalendarDays, HelpCircle, TrendingUp } from 'lucide-react';
+import {
+  Activity,
+  CalendarDays,
+  HelpCircle,
+  Target,
+  TrendingUp,
+} from 'lucide-react';
+import type { CoachingAction } from '@/lib/coaching';
 import type { InsightTone, PerformanceSummary } from '@/lib/insights';
+import { CoachingFocusList } from './CoachingFocusList';
 
 interface PerformanceSummaryCardProps {
   summary: PerformanceSummary;
+  coachingActions?: CoachingAction[];
   guideOpen: boolean;
   onToggleGuide: () => void;
 }
@@ -19,6 +28,7 @@ const TONE_BADGE_STYLES: Record<InsightTone, string> = {
 
 export function PerformanceSummaryCard({
   summary,
+  coachingActions,
   guideOpen,
   onToggleGuide,
 }: PerformanceSummaryCardProps) {
@@ -108,6 +118,18 @@ export function PerformanceSummaryCard({
           </p>
         </div>
       </div>
+
+      {coachingActions && coachingActions.length > 0 && (
+        <div className="border-t border-slate-300/20 px-4 py-4 sm:px-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <Target className="h-3.5 w-3.5 text-sky-300" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-200">
+              Next Game Focus
+            </span>
+          </div>
+          <CoachingFocusList actions={coachingActions} />
+        </div>
+      )}
     </section>
   );
 }

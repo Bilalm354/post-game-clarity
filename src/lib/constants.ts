@@ -1,4 +1,9 @@
-import type { MatchFormat } from './types';
+import type {
+  MatchFormat,
+  MatchResult,
+  PitchSurface,
+  PlayerPosition,
+} from './types';
 
 export const DEFAULT_MAX_HR = 190;
 export const RESTING_HR = 55;
@@ -24,6 +29,22 @@ export const MATCH_FORMATS: readonly MatchFormat[] = [
   '5-a-side',
   '8-a-side',
   '11-a-side',
+] as const;
+
+export const MATCH_RESULTS: readonly MatchResult[] = ['W', 'D', 'L'] as const;
+
+export const PLAYER_POSITIONS: readonly PlayerPosition[] = [
+  'DEF',
+  'MID',
+  'WING',
+  'FWD',
+  'Mixed',
+] as const;
+
+export const PITCH_SURFACES: readonly PitchSurface[] = [
+  '3G',
+  'Grass',
+  'Indoor',
 ] as const;
 
 export const HR_ZONE_META = [

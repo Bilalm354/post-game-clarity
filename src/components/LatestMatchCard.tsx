@@ -2,15 +2,25 @@
 
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import type { BenchmarkTone, MatchBenchmark } from '@/lib/benchmarks';
 import type { MatchRecord } from '@/lib/types';
+import { DiaryPills } from './DiaryPills';
 
 interface LatestMatchCardProps {
   match: MatchRecord;
+  benchmark?: MatchBenchmark;
 }
+
+const CHIP_STYLES: Record<BenchmarkTone, string> = {
+  emerald: 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200',
+  sky: 'border-sky-400/45 bg-sky-500/15 text-sky-200',
+  amber: 'border-amber-400/50 bg-amber-500/20 text-amber-200',
+  slate: 'border-slate-300/30 bg-slate-600/20 text-slate-200',
+};
 
 function formatShortDate(iso: string): string {
   const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return '—';
+  if (!Number.isFinite(d.getTime())) return '-';
   return d.toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
@@ -19,7 +29,7 @@ function formatShortDate(iso: string): string {
   });
 }
 
-export function LatestMatchCard({ match }: LatestMatchCardProps) {
+export function LatestMatchCard({ match, benchmark }: LatestMatchCardProps) {
   const hasCheckIn =
     match.checkIn.rpe != null || match.checkIn.legFreshness != null;
 
@@ -49,6 +59,8 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
             cls: 'border-sky-400/45 bg-sky-500/15 text-sky-200',
           }
       : null;
+
+  const benchmarkChips = benchmark?.chips ?? [];
 
   return (
     <section
@@ -90,6 +102,20 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
           >
             {match.title}
           </Link>
+
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <DiaryPills checkIn={match.checkIn} />
+            {benchmarkChips.map((chip) => (
+              <span
+                key={chip.label}
+                className={`telemetry-num rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                  CHIP_STYLES[chip.tone]
+                }`}
+              >
+                {chip.label}
+              </span>
+            ))}
+          </div>
         </div>
 
         <Link
@@ -122,7 +148,7 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
           <span className="block text-xs text-slate-200">Avg Heart Rate</span>
           <div className="mt-0.5 flex items-baseline gap-1.5">
             <span className="telemetry-num font-mono text-base sm:text-lg font-semibold text-white">
-              {match.avgHr != null ? `${match.avgHr} bpm` : '—'}
+              {match.avgHr != null ? `${match.avgHr} bpm` : '-'}
             </span>
             {match.peakHr != null && (
               <span className="telemetry-num text-xs text-slate-200">
@@ -138,7 +164,7 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
             <span className="telemetry-num font-mono text-base sm:text-lg font-semibold text-white">
               {match.highIntensityDistanceM > 0
                 ? `${Math.round(match.highIntensityDistanceM)} m`
-                : '—'}
+                : '-'}
             </span>
             {match.hasGps && (
               <span className="telemetry-num text-xs text-slate-200">
@@ -163,7 +189,10 @@ export function LatestMatchCard({ match }: LatestMatchCardProps) {
             )}
           </div>
         ) : (
-          <span>No check-in yet — open match to log how your legs felt</span>
+          <span>No check-in yet: open match to log how your legs felt</span>
+        )}
+        {benchmark?.shiftHeadline && (
+          <span className="text-slate-300">{benchmark.shiftHeadline}</span>
         )}
       </div>
     </section>

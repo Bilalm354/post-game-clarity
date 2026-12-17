@@ -39,11 +39,21 @@ describe('generateSampleMatches dataset', () => {
           m.gpsTrack.some((pt) => pt.half === 2)
       )
     ).toBe(true);
+
+    // Match Diary sample coverage
+    expect(
+      first.every(
+        (m) =>
+          m.checkIn.result != null &&
+          m.checkIn.position != null &&
+          m.checkIn.surface != null
+      )
+    ).toBe(true);
   });
 });
 
 describe('buildAiCoachPrompt', () => {
-  it('exports 4-week deltas, format averages, RPE/leg freshness, and strictly omits gpsTrack and raw pacing bins', () => {
+  it('exports 4-week deltas, format averages, RPE/leg freshness, diarySummary, and strictly omits gpsTrack and raw pacing bins', () => {
     const ref = new Date('2026-12-07T20:00:00Z');
     const matches = generateSampleMatches(ref);
 
@@ -57,6 +67,13 @@ describe('buildAiCoachPrompt', () => {
     expect(result.payload.subjectiveCheckIn.checkInsLogged).toBe(8);
     expect(result.payload.subjectiveCheckIn.avgRpe).toBeGreaterThan(0);
     expect(result.payload.subjectiveCheckIn.avgLegFreshness).toBeGreaterThan(0);
+    expect(result.payload.diarySummary.loggedMatches).toBe(8);
+    expect(
+      result.payload.diarySummary.wins +
+        result.payload.diarySummary.draws +
+        result.payload.diarySummary.losses
+    ).toBe(8);
+    expect(result.payload.diarySummary.goals).toBeGreaterThan(0);
 
     // Verify gpsTrack and raw pacing bins are stripped while compact pacingSummary is kept
     for (const m of result.payload.matches) {
@@ -67,6 +84,8 @@ describe('buildAiCoachPrompt', () => {
     expect(result.promptText).not.toContain('"gpsTrack"');
     expect(result.promptText).not.toContain('"bins"');
     expect(result.promptText).toContain('"pacingSummary"');
+    expect(result.promptText).toContain('"diarySummary"');
+    expect(result.promptText).toContain('Match Diary:');
     expect(result.promptText).toContain('ACWR');
     expect(result.promptText).toContain('Format Averages');
     expect(result.promptText).toContain('Subjective Readiness');

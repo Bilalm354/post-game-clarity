@@ -5,6 +5,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ChevronDown, ChevronUp, FileUp } from 'lucide-react';
 import { computeOverviewKpis } from '@/lib/acwr';
 import { parseAndValidateBackup, serializeBackup } from '@/lib/backup';
+import { computeMatchBenchmark } from '@/lib/benchmarks';
+import { buildDashboardCoachingActions } from '@/lib/coaching';
 import {
   clearAllMatches,
   clearSampleMatches,
@@ -34,6 +36,7 @@ import { KpiStrip } from './KpiStrip';
 import { LatestMatchCard } from './LatestMatchCard';
 import { MatchLog } from './MatchLog';
 import { PerformanceSummaryCard } from './PerformanceSummaryCard';
+import { PersonalBestsBar } from './PersonalBestsBar';
 import { PinUnlockModal } from './PinUnlockModal';
 import {
   UploadNoticeBanner,
@@ -147,6 +150,16 @@ export function DashboardClient() {
     if (filteredMatches.length === 0) return null;
     return buildPerformanceSummary(filteredMatches);
   }, [filteredMatches]);
+
+  const latestMatchBenchmark = useMemo(() => {
+    if (!latestFilteredMatch) return undefined;
+    return computeMatchBenchmark(latestFilteredMatch, allMatches);
+  }, [latestFilteredMatch, allMatches]);
+
+  const coachingActions = useMemo(
+    () => buildDashboardCoachingActions(filteredMatches),
+    [filteredMatches]
+  );
 
   const missingPacingCount = useMemo(
     () =>
@@ -832,16 +845,25 @@ export function DashboardClient() {
                 {performanceSummary && (
                   <PerformanceSummaryCard
                     summary={performanceSummary}
+                    coachingActions={coachingActions}
                     guideOpen={guideOpen}
                     onToggleGuide={handleToggleGuide}
                   />
                 )}
 
                 {latestFilteredMatch && (
-                  <LatestMatchCard match={latestFilteredMatch} />
+                  <LatestMatchCard
+                    match={latestFilteredMatch}
+                    benchmark={latestMatchBenchmark}
+                  />
                 )}
 
                 <KpiStrip kpis={kpis} />
+
+                <PersonalBestsBar
+                  matches={filteredMatches}
+                  activeFormat={activeFormat}
+                />
 
                 <MatchLog
                   title="Recent Matches"
