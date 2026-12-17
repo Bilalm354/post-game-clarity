@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ChevronRight, MapPinOff, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { MATCH_FORMATS } from '@/lib/constants';
 import type { MatchFormat, MatchRecord } from '@/lib/types';
+import { DiaryPills } from './DiaryPills';
 
 interface MatchLogProps {
   matches: MatchRecord[];
@@ -119,6 +120,9 @@ export function MatchLog({
                     >
                       {m.title}
                     </Link>
+                    <div className="mt-1.5">
+                      <DiaryPills checkIn={m.checkIn} compact />
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 flex-col items-end gap-1">
@@ -293,6 +297,9 @@ export function MatchLog({
                               Sample
                             </span>
                           )}
+                        </div>
+                        <div className="mt-1">
+                          <DiaryPills checkIn={m.checkIn} compact />
                         </div>
                       </div>
                     </td>

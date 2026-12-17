@@ -1,6 +1,13 @@
 import { calculateACWR } from './acwr';
 import { MATCH_FORMATS } from './constants';
-import type { FadeSeverity, MatchFormat, MatchRecord } from './types';
+import type {
+  FadeSeverity,
+  MatchFormat,
+  MatchRecord,
+  MatchResult,
+  PitchSurface,
+  PlayerPosition,
+} from './types';
 
 const DAY_MS = 86_400_000;
 
@@ -44,6 +51,16 @@ export interface FourWeekDeltaSummary {
   avgWorkRateDeltaMPerMin: number | null;
 }
 
+export interface DiarySummary {
+  loggedMatches: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goals: number;
+  assists: number;
+  positions: Partial<Record<PlayerPosition, number>>;
+}
+
 export interface AiCoachPayload {
   generatedAt: string;
   windowStart: string;
@@ -58,6 +75,7 @@ export interface AiCoachPayload {
   };
   fourWeekDeltas: FourWeekDeltaSummary;
   formatAverages: FormatAverageSummary[];
+  diarySummary: DiarySummary;
   subjectiveCheckIn: {
     checkInsLogged: number;
     avgRpe: number | null;
@@ -65,6 +83,12 @@ export interface AiCoachPayload {
     recentNotes: Array<{
       date: string;
       format: MatchFormat;
+      result?: MatchResult | null;
+      score?: string;
+      goals?: number | null;
+      assists?: number | null;
+      position?: PlayerPosition | null;
+      surface?: PitchSurface | null;
       rpe: number | null;
       legFreshness: number | null;
       notes: string;
@@ -195,11 +219,54 @@ export function buildAiCoachPrompt(
     .map((m) => m.checkIn.legFreshness)
     .filter((v): v is number => v != null && Number.isFinite(v));
 
+  const hasDiaryEntry = (m: MatchRecord) =>
+    m.checkIn.result != null ||
+    m.checkIn.position != null ||
+    m.checkIn.surface != null ||
+    m.checkIn.goals != null ||
+    m.checkIn.assists != null ||
+    (m.checkIn.score != null && m.checkIn.score.trim().length > 0);
+
+  let wins = 0;
+  let draws = 0;
+  let losses = 0;
+  let goals = 0;
+  let assists = 0;
+  let diaryLoggedMatches = 0;
+  const positions: Partial<Record<PlayerPosition, number>> = {};
+
+  for (const m of windowMatches) {
+    if (hasDiaryEntry(m)) diaryLoggedMatches += 1;
+    if (m.checkIn.result === 'W') wins += 1;
+    else if (m.checkIn.result === 'D') draws += 1;
+    else if (m.checkIn.result === 'L') losses += 1;
+    if (m.checkIn.goals != null && Number.isFinite(m.checkIn.goals)) {
+      goals += Math.max(0, m.checkIn.goals);
+    }
+    if (m.checkIn.assists != null && Number.isFinite(m.checkIn.assists)) {
+      assists += Math.max(0, m.checkIn.assists);
+    }
+    if (m.checkIn.position) {
+      positions[m.checkIn.position] = (positions[m.checkIn.position] ?? 0) + 1;
+    }
+  }
+
+  const diarySummary: DiarySummary = {
+    loggedMatches: diaryLoggedMatches,
+    wins,
+    draws,
+    losses,
+    goals,
+    assists,
+    positions,
+  };
+
   const checkInsLogged = windowMatches.filter(
     (m) =>
       m.checkIn.rpe != null ||
       m.checkIn.legFreshness != null ||
-      m.checkIn.notes.trim().length > 0
+      m.checkIn.notes.trim().length > 0 ||
+      hasDiaryEntry(m)
   ).length;
 
   const recentNotes = windowMatches
@@ -207,12 +274,23 @@ export function buildAiCoachPrompt(
       (m) =>
         m.checkIn.notes.trim().length > 0 ||
         m.checkIn.rpe != null ||
-        m.checkIn.legFreshness != null
+        m.checkIn.legFreshness != null ||
+        hasDiaryEntry(m)
     )
     .slice(0, 6)
     .map((m) => ({
       date: m.startTime.slice(0, 10),
       format: m.format,
+      ...(m.checkIn.result !== undefined ? { result: m.checkIn.result } : {}),
+      ...(m.checkIn.score?.trim() ? { score: m.checkIn.score.trim() } : {}),
+      ...(m.checkIn.goals !== undefined ? { goals: m.checkIn.goals } : {}),
+      ...(m.checkIn.assists !== undefined
+        ? { assists: m.checkIn.assists }
+        : {}),
+      ...(m.checkIn.position !== undefined
+        ? { position: m.checkIn.position }
+        : {}),
+      ...(m.checkIn.surface !== undefined ? { surface: m.checkIn.surface } : {}),
       rpe: m.checkIn.rpe,
       legFreshness: m.checkIn.legFreshness,
       notes: m.checkIn.notes.trim(),
@@ -257,6 +335,7 @@ export function buildAiCoachPrompt(
     },
     fourWeekDeltas,
     formatAverages,
+    diarySummary,
     subjectiveCheckIn: {
       checkInsLogged,
       avgRpe:
@@ -296,19 +375,34 @@ export function buildAiCoachPrompt(
   const notesLines =
     recentNotes.length > 0
       ? recentNotes
-          .map(
-            (n) =>
-              `- ${n.date} (${n.format}): RPE ${n.rpe ?? '–'}/10, Freshness ${
-                n.legFreshness ?? '–'
-              }/5${n.notes ? ` — "${n.notes}"` : ''}`
-          )
+          .map((n) => {
+            const tags: string[] = [];
+            if (n.result) {
+              tags.push(n.score ? `${n.result} ${n.score}` : n.result);
+            }
+            if ((n.goals ?? 0) > 0 || (n.assists ?? 0) > 0) {
+              tags.push(`${n.goals ?? 0}G ${n.assists ?? 0}A`);
+            }
+            if (n.position) tags.push(n.position);
+            if (n.surface) tags.push(n.surface);
+            const tagPrefix = tags.length > 0 ? `[${tags.join(' · ')}] ` : '';
+            return `- ${n.date} (${n.format}): ${tagPrefix}RPE ${
+              n.rpe ?? '-'
+            }/10, Freshness ${n.legFreshness ?? '-'}/5${
+              n.notes ? ` - "${n.notes}"` : ''
+            }`;
+          })
           .join('\n')
       : '- No post-match check-in notes recorded yet.';
 
   const sign = (v: number) => (v > 0 ? `+${v}` : `${v}`);
+  const diaryLine =
+    diarySummary.loggedMatches > 0
+      ? `- Match Diary: ${diarySummary.wins}W-${diarySummary.draws}D-${diarySummary.losses}L | ${diarySummary.goals}G ${diarySummary.assists}A across ${diarySummary.loggedMatches} tagged matches`
+      : null;
 
   const promptText = `You are my football sports scientist and conditioning coach. Analyze my last 4 weeks of PostGameClarity match telemetry (${payload.windowStart} to ${payload.windowEnd}) and give me:
-1. Readiness & injury-risk assessment based on ACWR (${acwr.ratio ?? 'N/A'} — ${acwr.label}), TRIMP spikes, and subjective leg freshness.
+1. Readiness & injury-risk assessment based on ACWR (${acwr.ratio ?? 'N/A'} - ${acwr.label}), TRIMP spikes, and subjective leg freshness.
 2. Specific conditioning & pacing adjustments for my upcoming 5-a-side / 8-a-side / 11-a-side matches.
 3. Recovery priorities for the next 72 hours (sleep, low-impact flush, sprint volume guardrails).
 
@@ -323,9 +417,9 @@ export function buildAiCoachPrompt(
 ## Format Averages
 ${formatLines}
 
-## Subjective Readiness (RPE 1–10, Leg Freshness 1–5)
+## Subjective Readiness & Match Diary (RPE 1-10, Leg Freshness 1-5)
 - Check-ins logged: ${checkInsLogged}/${windowMatches.length} | Avg RPE: ${payload.subjectiveCheckIn.avgRpe ?? 'N/A'}/10 | Avg Leg Freshness: ${payload.subjectiveCheckIn.avgLegFreshness ?? 'N/A'}/5
-${notesLines}
+${diaryLine ? `${diaryLine}\n` : ''}${notesLines}
 
 ## Lean Telemetry JSON (gpsTrack omitted)
 \`\`\`json
