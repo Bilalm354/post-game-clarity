@@ -98,10 +98,22 @@ export interface SpeedZones {
   distanceM?: SpeedZoneDistances;
 }
 
+export type MatchResult = 'W' | 'D' | 'L';
+
+export type PlayerPosition = 'DEF' | 'MID' | 'WING' | 'FWD' | 'Mixed';
+
+export type PitchSurface = '3G' | 'Grass' | 'Indoor';
+
 export interface MatchCheckIn {
   rpe: number | null; // 1-10
   legFreshness: number | null; // 1-5
   notes: string;
+  result?: MatchResult | null;
+  score?: string;
+  goals?: number | null;
+  assists?: number | null;
+  position?: PlayerPosition | null;
+  surface?: PitchSurface | null;
   updatedAt?: string;
 }
 

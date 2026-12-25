@@ -59,6 +59,28 @@ function buildEnrichmentPatch(
     hasChanges = true;
   }
 
+  if (
+    existing.source === 'sample' &&
+    incoming.source === 'sample' &&
+    existing.checkIn.result == null &&
+    existing.checkIn.position == null &&
+    existing.checkIn.surface == null &&
+    (incoming.checkIn.result != null ||
+      incoming.checkIn.position != null ||
+      incoming.checkIn.surface != null)
+  ) {
+    patch.checkIn = {
+      ...existing.checkIn,
+      result: incoming.checkIn.result,
+      score: incoming.checkIn.score,
+      goals: incoming.checkIn.goals,
+      assists: incoming.checkIn.assists,
+      position: incoming.checkIn.position,
+      surface: incoming.checkIn.surface,
+    };
+    hasChanges = true;
+  }
+
   return hasChanges ? patch : null;
 }
 

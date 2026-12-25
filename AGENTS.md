@@ -23,7 +23,7 @@ Run test, lint, typecheck and build before every push. CI (`.github/workflows/ci
 - `docs/`: roadmap and planning docs (including `docs/v2-roadmap.md`)
 - `src/app/`: pages (dashboard, `/matches/[id]`) and `/api/garmin/*` route handlers (connect, sync, status, lock)
 - `src/components/`: dashboard, match detail, charts, pitch canvas, modals
-- `src/lib/`: parsers (`fit`, `csv`), metrics, pacing, acwr, insights, dedup, aiPrompt, backup, Dexie `db`, `garmin/` client
+- `src/lib/`: parsers (`fit`, `csv`), metrics, pacing, benchmarks, coaching, acwr, insights, dedup, aiPrompt, backup, Dexie `db`, `garmin/` client
 - `src/lib/__tests__/`: unit tests. New behaviour needs a test; a bug fix needs a test that fails without it.
 - `e2e/`: Playwright phone-sized test. Next.js keeps the previous page mounted but hidden after navigation, so scope text checks by role (e.g. `getByRole('main')`).
 
