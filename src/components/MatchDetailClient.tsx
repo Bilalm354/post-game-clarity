@@ -25,10 +25,17 @@ import {
   deleteMatch,
   updateMatchCheckIn,
   updateMatchFormat,
+  upsertMatchesDedup,
 } from '@/lib/db';
-import type { MatchCheckIn, MatchFormat, MatchRecord } from '@/lib/types';
+import type {
+  GarminSyncResponse,
+  MatchCheckIn,
+  MatchFormat,
+  MatchRecord,
+} from '@/lib/types';
 import { ConfirmModal } from './ConfirmModal';
 import { Header } from './Header';
+import { MatchPacingCard } from './MatchPacingCard';
 import { PitchCanvas } from './PitchCanvas';
 
 interface CheckInFormProps {
@@ -223,6 +230,11 @@ interface MatchDetailClientProps {
 export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
   const router = useRouter();
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [refreshingPacing, setRefreshingPacing] = useState(false);
+  const [pacingNotice, setPacingNotice] = useState<{
+    kind: 'success' | 'info' | 'error';
+    message: string;
+  } | null>(null);
 
   const queryResult = useLiveQuery(
     async (): Promise<{ match: MatchRecord | undefined }> => {
@@ -243,6 +255,127 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
     await deleteMatch(matchId);
     setDeleteModalOpen(false);
     router.push('/');
+  };
+
+  const handleRefreshMatchPacing = async () => {
+    if (!match || refreshingPacing) return;
+    setRefreshingPacing(true);
+    setPacingNotice(null);
+
+    try {
+      const existing = await db.matches.toArray();
+      const knownGarminIds = existing
+        .map((m) => m.garminActivityId)
+        .filter(
+          (v): v is string =>
+            typeof v === 'string' &&
+            v.length > 0 &&
+            v !== match.garminActivityId
+        );
+      const knownMatchIds = existing
+        .map((m) => m.id)
+        .filter((id) => id !== match.id);
+
+      const startMs = new Date(match.startTime).getTime();
+      const twoDaysMs = 2 * 24 * 60 * 60 * 1000;
+      const sinceMs = Number.isFinite(startMs)
+        ? startMs - twoDaysMs
+        : Date.now() - 180 * 24 * 60 * 60 * 1000;
+      const sinceIso = new Date(sinceMs).toISOString();
+
+      let startOffset = 0;
+      let totalUpdated = 0;
+      let totalAdded = 0;
+      let batches = 0;
+
+      while (batches < 6) {
+        const res = await fetch('/api/garmin/sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sinceIso,
+            knownGarminIds,
+            knownMatchIds,
+            startOffset,
+          }),
+        });
+
+        if (res.status === 401) {
+          setPacingNotice({
+            kind: 'error',
+            message:
+              'Garmin is not connected in this browser. Connect Garmin on the Dashboard first, then retry.',
+          });
+          return;
+        }
+
+        const payload = (await res.json()) as GarminSyncResponse & {
+          error?: string;
+        };
+
+        if (!res.ok) {
+          throw new Error(
+            payload.error ?? `Garmin sync failed (${res.status}).`
+          );
+        }
+
+        if (payload.matches.length > 0) {
+          const { added, updated } = await upsertMatchesDedup(payload.matches, {
+            enrichExisting: true,
+          });
+          totalAdded += added;
+          totalUpdated += updated;
+          for (const m of payload.matches) {
+            if (m.garminActivityId) knownGarminIds.push(m.garminActivityId);
+            knownMatchIds.push(m.id);
+          }
+
+          const matchedTarget = payload.matches.some(
+            (m) =>
+              m.id === match.id ||
+              (Boolean(match.garminActivityId) &&
+                m.garminActivityId === match.garminActivityId)
+          );
+          if (matchedTarget) {
+            break;
+          }
+        }
+
+        batches += 1;
+        if (!payload.hasMore) break;
+        startOffset = payload.nextOffset;
+      }
+
+      const refreshed = await db.matches.get(match.id);
+      if (refreshed?.pacing) {
+        setPacingNotice({
+          kind: 'success',
+          message: 'Updated 5-minute pacing and half splits from Garmin.',
+        });
+      } else if (totalUpdated > 0 || totalAdded > 0) {
+        setPacingNotice({
+          kind: 'info',
+          message:
+            'Synced latest Garmin data, but this session did not have enough telemetry records for 5-minute pacing.',
+        });
+      } else {
+        setPacingNotice({
+          kind: 'info',
+          message:
+            'No updated .fit telemetry stream was returned by Garmin for this match.',
+        });
+      }
+    } catch (err) {
+      setPacingNotice({
+        kind: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Failed to refresh pacing from Garmin.',
+      });
+    } finally {
+      setRefreshingPacing(false);
+    }
   };
 
   return (
@@ -443,8 +576,17 @@ export function MatchDetailClient({ matchId }: MatchDetailClientProps) {
               </div>
             </section>
 
+            {/* Match Pacing & Fade */}
+            <MatchPacingCard
+              match={match}
+              isRefreshing={refreshingPacing}
+              refreshNotice={pacingNotice}
+              onRefreshFromGarmin={handleRefreshMatchPacing}
+            />
+
             {/* Where You Ran (or automatic Indoor / No-GPS Notice) */}
             <PitchCanvas
+              key={match.id}
               hasGps={match.hasGps}
               gpsTrack={match.gpsTrack}
               spikesFiltered={match.gpsSpikesFiltered}

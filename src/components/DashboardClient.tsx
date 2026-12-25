@@ -148,120 +148,208 @@ export function DashboardClient() {
     return buildPerformanceSummary(filteredMatches);
   }, [filteredMatches]);
 
-  const runGarminSync = useCallback(async (opts: { silent?: boolean } = {}) => {
-    if (syncingRef.current) return;
-    syncingRef.current = true;
-    setGarminSyncing(true);
-    if (!opts.silent) {
-      setNotice(null);
-    }
+  const missingPacingCount = useMemo(
+    () =>
+      allMatches.filter(
+        (m) =>
+          m.source === 'garmin' &&
+          (!m.pacing || (m.hasGps && !m.gpsTrack.some((p) => p.half != null)))
+      ).length,
+    [allMatches]
+  );
 
-    try {
-      const existing = await db.matches.toArray();
-      const knownGarminIds = existing
-        .map((m) => m.garminActivityId)
-        .filter((v): v is string => typeof v === 'string' && v.length > 0);
-      const knownMatchIds = existing.map((m) => m.id);
-
-      const garminTimes = existing
-        .filter((m) => m.source === 'garmin' || Boolean(m.garminActivityId))
-        .map((m) => new Date(m.startTime).getTime())
-        .filter((ms) => Number.isFinite(ms));
-
-      const sinceMs = !opts.silent
-        ? Date.now() - ONE_EIGHTY_DAYS_MS
-        : garminTimes.length > 0
-        ? Math.max(...garminTimes) - TWO_DAYS_MS
-        : Date.now() - ONE_EIGHTY_DAYS_MS;
-      const sinceIso = new Date(sinceMs).toISOString();
-
-      let startOffset = 0;
-      let totalAdded = 0;
-      let totalSkipped = 0;
-      let batches = 0;
-
-      while (batches < 6) {
-        const res = await fetch('/api/garmin/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sinceIso,
-            knownGarminIds,
-            knownMatchIds,
-            startOffset,
-          }),
-        });
-
-        if (res.status === 401) {
-          setGarminStatus((prev) =>
-            prev ? { ...prev, connected: false } : prev
-          );
-          if (!opts.silent) {
-            setPinModalOpen(true);
-          }
-          return;
-        }
-
-        const payload = (await res.json()) as GarminSyncResponse & {
-          error?: string;
-        };
-
-        if (!res.ok) {
-          throw new Error(
-            payload.error ?? `Garmin sync failed (${res.status}).`
-          );
-        }
-
-        if (payload.matches.length > 0) {
-          const { added, skipped } = await upsertMatchesDedup(payload.matches);
-          totalAdded += added;
-          totalSkipped += skipped;
-          for (const m of payload.matches) {
-            if (m.garminActivityId) knownGarminIds.push(m.garminActivityId);
-            knownMatchIds.push(m.id);
-          }
-        } else {
-          totalSkipped += payload.skippedCount;
-        }
-
-        batches += 1;
-        if (!payload.hasMore) break;
-        startOffset = payload.nextOffset;
+  const runGarminSync = useCallback(
+    async (opts: { silent?: boolean; refreshPacing?: boolean } = {}) => {
+      if (syncingRef.current) return;
+      syncingRef.current = true;
+      setGarminSyncing(true);
+      if (!opts.silent) {
+        setNotice(null);
       }
 
-      const now = Date.now();
-      window.localStorage.setItem(LAST_SYNC_STORAGE_KEY, String(now));
-      setLastGarminSyncMs(now);
+      try {
+        const existing = await db.matches.toArray();
+        const missingPacingList = opts.refreshPacing
+          ? existing.filter(
+              (m) =>
+                m.source === 'garmin' &&
+                (!m.pacing ||
+                  (m.hasGps && !m.gpsTrack.some((p) => p.half != null)))
+            )
+          : [];
+        const refreshTargetIds = new Set(missingPacingList.map((m) => m.id));
+        const refreshTargetGarminIds = new Set(
+          missingPacingList
+            .map((m) => m.garminActivityId)
+            .filter((v): v is string => typeof v === 'string' && v.length > 0)
+        );
 
-      if (totalAdded > 0) {
+        const knownGarminIds = existing
+          .map((m) => m.garminActivityId)
+          .filter(
+            (v): v is string =>
+              typeof v === 'string' &&
+              v.length > 0 &&
+              !refreshTargetGarminIds.has(v)
+          );
+        const knownMatchIds = existing
+          .map((m) => m.id)
+          .filter((id) => !refreshTargetIds.has(id));
+
+        const garminTimes = existing
+          .filter((m) => m.source === 'garmin' || Boolean(m.garminActivityId))
+          .map((m) => new Date(m.startTime).getTime())
+          .filter((ms) => Number.isFinite(ms));
+
+        const missingTimes = missingPacingList
+          .map((m) => new Date(m.startTime).getTime())
+          .filter((ms) => Number.isFinite(ms));
+
+        const sinceMs =
+          opts.refreshPacing && missingTimes.length > 0
+            ? Math.min(...missingTimes) - TWO_DAYS_MS
+            : !opts.silent
+            ? Date.now() - ONE_EIGHTY_DAYS_MS
+            : garminTimes.length > 0
+            ? Math.max(...garminTimes) - TWO_DAYS_MS
+            : Date.now() - ONE_EIGHTY_DAYS_MS;
+        const sinceIso = new Date(sinceMs).toISOString();
+
+        let startOffset = 0;
+        let totalAdded = 0;
+        let totalUpdated = 0;
+        let totalSkipped = 0;
+        let batches = 0;
+
+        while (batches < 6) {
+          const res = await fetch('/api/garmin/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sinceIso,
+              knownGarminIds,
+              knownMatchIds,
+              startOffset,
+            }),
+          });
+
+          if (res.status === 401) {
+            setGarminStatus((prev) =>
+              prev ? { ...prev, connected: false } : prev
+            );
+            if (!opts.silent) {
+              setPinModalOpen(true);
+            }
+            return;
+          }
+
+          const payload = (await res.json()) as GarminSyncResponse & {
+            error?: string;
+          };
+
+          if (!res.ok) {
+            throw new Error(
+              payload.error ?? `Garmin sync failed (${res.status}).`
+            );
+          }
+
+          if (payload.matches.length > 0) {
+            const { added, skipped, updated } = await upsertMatchesDedup(
+              payload.matches,
+              { enrichExisting: true }
+            );
+            totalAdded += added;
+            totalUpdated += updated;
+            totalSkipped += skipped;
+            for (const m of payload.matches) {
+              if (m.garminActivityId) knownGarminIds.push(m.garminActivityId);
+              knownMatchIds.push(m.id);
+            }
+          } else {
+            totalSkipped += payload.skippedCount;
+          }
+
+          batches += 1;
+          if (!payload.hasMore) break;
+          startOffset = payload.nextOffset;
+        }
+
+        const now = Date.now();
+        window.localStorage.setItem(LAST_SYNC_STORAGE_KEY, String(now));
+        setLastGarminSyncMs(now);
+
+        if (opts.refreshPacing) {
+          if (totalUpdated > 0 || totalAdded > 0) {
+            const parts: string[] = [];
+            if (totalUpdated > 0) {
+              parts.push(
+                `Updated pacing for ${totalUpdated} ${
+                  totalUpdated === 1 ? 'match' : 'matches'
+                }`
+              );
+            }
+            if (totalAdded > 0) {
+              parts.push(
+                `synced ${totalAdded} new ${
+                  totalAdded === 1 ? 'match' : 'matches'
+                }`
+              );
+            }
+            setNotice({
+              kind: 'success',
+              message: `${parts.join(' and ')} from Garmin Connect.`,
+            });
+          } else {
+            setNotice({
+              kind: 'info',
+              message:
+                'No additional pacing telemetry was returned for existing Garmin matches.',
+            });
+          }
+        } else if (totalAdded > 0 || totalUpdated > 0) {
+          const parts: string[] = [];
+          if (totalAdded > 0) {
+            parts.push(
+              `Synced ${totalAdded} new football ${
+                totalAdded === 1 ? 'match' : 'matches'
+              }`
+            );
+          }
+          if (totalUpdated > 0) {
+            parts.push(
+              `updated pacing for ${totalUpdated} existing ${
+                totalUpdated === 1 ? 'match' : 'matches'
+              }`
+            );
+          }
+          setNotice({
+            kind: 'success',
+            message: `${parts.join(' and ')} from Garmin Connect.`,
+          });
+        } else if (!opts.silent) {
+          setNotice({
+            kind: 'info',
+            message:
+              totalSkipped > 0
+                ? `Garmin Connect is up to date (${totalSkipped} already synced).`
+                : 'Garmin Connect is up to date — no new football matches found.',
+          });
+        }
+      } catch (err) {
         setNotice({
-          kind: 'success',
-          message: `Synced ${totalAdded} new football ${
-            totalAdded === 1 ? 'match' : 'matches'
-          } from Garmin Connect.`,
-        });
-      } else if (!opts.silent) {
-        setNotice({
-          kind: 'info',
+          kind: 'error',
           message:
-            totalSkipped > 0
-              ? `Garmin Connect is up to date (${totalSkipped} already synced).`
-              : 'Garmin Connect is up to date — no new football matches found.',
+            err instanceof Error
+              ? err.message
+              : 'Garmin sync failed. Check your Personal API key.',
         });
+      } finally {
+        syncingRef.current = false;
+        setGarminSyncing(false);
       }
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        message:
-          err instanceof Error
-            ? err.message
-            : 'Garmin sync failed. Check your Personal API key.',
-      });
-    } finally {
-      syncingRef.current = false;
-      setGarminSyncing(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     let ignore = false;
@@ -402,9 +490,11 @@ export function DashboardClient() {
     }
 
     try {
-      const { added, skipped } = await upsertMatchesDedup(parsedAll);
+      const { added, skipped, updated } = await upsertMatchesDedup(parsedAll, {
+        enrichExisting: true,
+      });
 
-      if (errors.length > 0 && added === 0 && skipped === 0) {
+      if (errors.length > 0 && added === 0 && updated === 0 && skipped === 0) {
         setNotice({
           kind: 'error',
           message: errors[0],
@@ -413,6 +503,13 @@ export function DashboardClient() {
         const parts: string[] = [];
         if (added > 0) {
           parts.push(`Imported ${added} ${added === 1 ? 'match' : 'matches'}`);
+        }
+        if (updated > 0) {
+          parts.push(
+            `updated pacing on ${updated} ${
+              updated === 1 ? 'match' : 'matches'
+            }`
+          );
         }
         if (skipped > 0) {
           parts.push(
@@ -424,7 +521,12 @@ export function DashboardClient() {
         }
 
         setNotice({
-          kind: errors.length > 0 ? 'info' : added > 0 ? 'success' : 'info',
+          kind:
+            errors.length > 0
+              ? 'info'
+              : added > 0 || updated > 0
+              ? 'success'
+              : 'info',
           message:
             parts.join(' · ') || 'No new matches were found in selected files.',
         });
@@ -447,12 +549,16 @@ export function DashboardClient() {
     setNotice(null);
     try {
       const samples = generateSampleMatches();
-      const { added, skipped } = await upsertMatchesDedup(samples);
+      const { added, skipped, updated } = await upsertMatchesDedup(samples, {
+        enrichExisting: true,
+      });
       setNotice({
-        kind: added > 0 ? 'success' : 'info',
+        kind: added > 0 || updated > 0 ? 'success' : 'info',
         message:
           added > 0
             ? `Loaded ${added} sample football matches.`
+            : updated > 0
+            ? `Updated pacing on ${updated} sample football matches.`
             : `All ${skipped} sample matches are already loaded.`,
       });
     } catch (err) {
@@ -583,9 +689,13 @@ export function DashboardClient() {
         garminStatus={garminStatus}
         garminSyncing={garminSyncing || isBusy}
         garminSyncLabel={lastSyncLabel}
+        missingPacingCount={missingPacingCount}
         guideOpen={guideOpen}
         onToggleGuide={handleToggleGuide}
         onGarminAction={handleGarminAction}
+        onRefreshPacing={() =>
+          void runGarminSync({ silent: false, refreshPacing: true })
+        }
         onGarminLock={handleGarminLock}
         onOpenAiCoach={() => setAiModalOpen(true)}
         onUploadMatchFiles={(files) => void handleFilesSelected(files)}
