@@ -11,10 +11,12 @@ npm install
 npm run dev     # http://localhost:3000
 npm test        # Vitest (src/lib/__tests__)
 npm run lint
+npm run typecheck
 npm run build
+npm run test:e2e  # Playwright phone test against the build; first run: npx playwright install chromium
 ```
 
-Run test, lint and build before every push.
+Run test, lint, typecheck and build before every push. CI (`.github/workflows/ci.yml`) runs all of these on PRs and `main`.
 
 ## Layout
 
@@ -22,6 +24,7 @@ Run test, lint and build before every push.
 - `src/components/`: dashboard, match detail, charts, pitch canvas, modals
 - `src/lib/`: parsers (`fit`, `csv`), metrics, acwr, insights, dedup, aiPrompt, backup, Dexie `db`, `garmin/` client
 - `src/lib/__tests__/`: unit tests. New behaviour needs a test; a bug fix needs a test that fails without it.
+- `e2e/`: Playwright phone-sized test. Next.js keeps the previous page mounted but hidden after navigation, so scope text checks by role (e.g. `getByRole('main')`).
 
 ## Rules
 
@@ -32,7 +35,7 @@ Run test, lint and build before every push.
 
 ## Deploy
 
-Vercel builds `main` to production at https://post-game-clarity-alpha.vercel.app; other branches get preview URLs. Squash-merge via PR once test, lint and build pass and the preview has been checked. End finished work with the preview or production link.
+Vercel builds `main` to production at https://post-game-clarity-alpha.vercel.app; other branches get preview URLs. Squash-merge via PR once CI passes and the preview has been checked. End finished work with the preview or production link.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
