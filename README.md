@@ -1,5 +1,7 @@
 # PostGameClarity
 
+[![CI](https://github.com/Bilalm354/post-game-clarity/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Bilalm354/post-game-clarity/actions/workflows/ci.yml)
+
 **▶ Live: [post-game-clarity-alpha.vercel.app](https://post-game-clarity-alpha.vercel.app)** (tap **Load Sample Football Data** to try it without a watch)
 
 A mobile-first dashboard for amateur footballers. It turns the Garmin data from your 5-a-side, 8-a-side or 11-a-side matches into clear numbers: how far and how hard you ran, your sprints, your heart-rate zones, a GPS heat map of where you played on the pitch, and whether your training load is rising too fast. Your matches stay in your own browser: no account, no database.
@@ -42,7 +44,7 @@ Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · Dexie (IndexedDB) · R
 - Banister TRIMP for training load, with a fallback when heart rate is missing.
 - ACWR bands: Low < 0.8, Sweet Spot 0.8–1.3, Spike > 1.3, High Risk > 1.5.
 
-**Tests.** Vitest covers the parsers, metrics, ACWR, insights, deduplication, the Garmin client and the AI prompt builder (`src/lib/__tests__`).
+**Tests.** Vitest covers the parsers, metrics, ACWR, insights, deduplication, the Garmin client and the AI prompt builder (`src/lib/__tests__`). A Playwright test (`e2e/`) loads the sample data and opens a match on a phone-sized screen. GitHub Actions runs lint, typecheck, unit tests, build and the phone test on every PR and on `main`.
 
 ## Garmin sync setup
 
@@ -58,7 +60,9 @@ npm install
 npm run dev    # http://localhost:3000
 npm test       # Vitest unit tests
 npm run lint
+npm run typecheck
 npm run build
+npm run test:e2e  # Playwright phone test, needs a build and `npx playwright install chromium`
 ```
 
 ## Project layout
@@ -68,4 +72,5 @@ src/app/           pages (dashboard, /matches/[id]) and /api/garmin/* route hand
 src/components/    dashboard, match detail, charts, pitch canvas, modals
 src/lib/           parsers, metrics, acwr, insights, dedup, aiPrompt, garmin client, Dexie db
 src/lib/__tests__  Vitest unit tests
+e2e/               Playwright phone test
 ```

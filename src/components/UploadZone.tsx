@@ -183,7 +183,7 @@ export function UploadZone({
             onClick={onLoadSampleData}
             className="mt-4 text-xs font-medium text-sky-300 underline-offset-4 transition-colors hover:text-sky-200 hover:underline disabled:opacity-50"
           >
-            Or try it with sample football matches
+            Load Sample Football Data
           </button>
         </div>
       </div>
