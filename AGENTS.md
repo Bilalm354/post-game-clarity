@@ -38,6 +38,8 @@ Run test, lint, typecheck and build before every push. CI (`.github/workflows/ci
 
 Vercel builds `main` to production at https://post-game-clarity-alpha.vercel.app; other branches get preview URLs. Squash-merge via PR once CI passes and the preview has been checked. End finished work with the preview or production link.
 
+Vercel's Hobby plan allows 100 deployments a day, shared by every project on the `bilal-and-haffi` team, and every push to a branch uses one. Once they are used up, nothing reaches production for up to 24 hours, so batch commits before pushing. Dependabot branches skip previews (`vercel.json`): rely on CI for them, or push the changes to a normal branch to get a preview.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
