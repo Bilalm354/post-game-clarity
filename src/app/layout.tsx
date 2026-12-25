@@ -40,7 +40,8 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[#06090f] text-white font-sans selection:bg-blue-600/35 selection:text-sky-100">
         {children}
-        <SiteAnalytics />
+        {/* The script is served by Vercel, so it would 404 anywhere else. */}
+        {process.env.VERCEL ? <SiteAnalytics /> : null}
       </body>
     </html>
   );
