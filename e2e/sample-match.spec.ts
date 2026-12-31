@@ -27,3 +27,9 @@ test('loads sample data and opens a match on a phone', async ({ page }) => {
   expect(overflow).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
 });
+
+test('the LinkedIn address opens the dashboard and keeps its path', async ({ page }) => {
+  await page.goto('/linkedin');
+  await expect(page.getByRole('button', { name: 'Load Sample Football Data' })).toBeVisible();
+  await expect(page).toHaveURL(/\/linkedin$/);
+});

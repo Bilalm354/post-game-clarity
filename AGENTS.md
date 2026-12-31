@@ -73,3 +73,4 @@ Applies to any agent (Claude Code, Antigravity, others). The owner works from a 
 ## Analytics
 
 - **Visitor counts:** Vercel Web Analytics via `SiteAnalytics` in the root layout. `lib/analyticsUrl.ts` strips queries and ids from every URL first: extend it when a new route has an id or secret in its path.
+- **LinkedIn posts:** link to `/linkedin`, which shows the dashboard at its own path so those visits are counted separately. UTM tags need a paid Vercel plan.
